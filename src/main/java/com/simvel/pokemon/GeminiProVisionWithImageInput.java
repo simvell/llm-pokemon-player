@@ -1,14 +1,17 @@
 package com.simvel.pokemon;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
 
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.util.*;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public class GeminiProVisionWithImageInput
 {
@@ -31,9 +34,19 @@ public class GeminiProVisionWithImageInput
             return """
                 Execution round %s
                 Policy: %s
-                Execution descriptions: %s
-                """.formatted(i, policy, String.join("\n\n", descriptions));
+                Execution descriptions so far: %s
+                """.formatted(i, policy, IntStream.range(0, descriptions.size())
+                .mapToObj(i -> i + ". " + descriptions.get(i))
+                .collect(Collectors.joining("\n")));
         }
+    }
+
+    private record PlannerResponse(String knowledge, String plan, String policy)
+    {
+    }
+
+    private record ExecutorResponse(String action, String description)
+    {
     }
 
     public static void main(String[] args) throws Exception
@@ -58,11 +71,11 @@ public class GeminiProVisionWithImageInput
             ChatLanguageModel executionModel = VertexAiGeminiChatModel.builder()
                 .project(PROJECT_ID)
                 .location(LOCATION)
-                .modelName(MODEL_ID)
-                .maxOutputTokens(200)
+                .modelName(MODEL_ID_THINKING)
+                .maxOutputTokens(500)
                 .build();
 
-            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 10;
+            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 5;
 
             ImageContent img = ImageContent.from(base64Data, "image/png");
 
@@ -73,15 +86,15 @@ public class GeminiProVisionWithImageInput
                             
                 Available resources:
                 - The image data which shows current game state
-                - Your knowledge: \n %s
+                - Your knowledge and learnings: \n %s
                 - Your hierarchical plan: \n %s
                 - The log of the last 50 steps made by the executor along with the policies the steps abided: \n %s
                             
                 Think for a while and then output this:
                 {
-                    knowledge: (Revised knowledge here. Stay below 4000 words. Be accurate and keep everything relevant. Omitted knowledge is lost forever)
-                    plan: (Revised plan here. Stay below 500 words. Be conservative with changes)
-                    policy: (Policy for the upcoming 10ish steps here. Stay below 500 words. Be instructive)
+                    "knowledge": (Revised knowledge string here. Stay below 4000 words. Be accurate and keep everything relevant. Omitted knowledge is lost forever)
+                    "plan": (Revised plan string here. Stay below 500 words. Be conservative with changes)
+                    "policy": (Policy string for the upcoming 5 steps here. Stay below 500 words. Be instructive)
                 }
                 """.formatted(
                 data.getOrDefault("knowledge", "empty"),
@@ -94,12 +107,12 @@ public class GeminiProVisionWithImageInput
                 
                 Available resources:
                 - The image data which shows current game state
-                - The current execution round's policy and execution descriptions if any: \n %s
+                - The current execution round's policy and execution descriptions if any: \n\n %s
                             
                 Think for a while and then output this:
                 {
-                    action: (One of the actions: up, down, left, right, A, B, start, select)
-                    description: (Max 50 word description of why you chose that action given the game screen and policy at hand)
+                    "action": (One of the actions: up, down, left, right, A, B, start, select)
+                    "description": (Max 50 word description string of why you chose that action given the game screen and policy at hand)
                 }
                 """.formatted(
                 executionRounds.isEmpty() ? "empty" : executionRounds.getLast()
@@ -111,16 +124,98 @@ public class GeminiProVisionWithImageInput
                 TextContent txt = TextContent.from(plannerPrompt);
                 ChatMessage from = UserMessage.from(img, txt);
                 response = plannerModel.chat(from);
+                System.out.println(response.aiMessage().text());
+                String jsonText = extractJson(response.aiMessage().text());
+                System.out.println(jsonText);
+                PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonText, PlannerResponse.class);
+
+                data.put("knowledge", plannerResponse.knowledge);
+                data.put("plan", plannerResponse.policy);
+                int executionRoundNumber = executionRounds.isEmpty() ? 0 : executionRounds.getLast().i();
+                executionRounds.add(new ExecutionRound(executionRoundNumber + 1, plannerResponse.policy, new ArrayList<>()));
             }
             else
             {
                 TextContent txt = TextContent.from(executorPrompt);
                 ChatMessage from = UserMessage.from(img, txt);
+                System.out.println(executorPrompt);
                 response = executionModel.chat(from);
+                System.out.println(response.aiMessage().text());
+                String jsonText = extractJson(response.aiMessage().text());
+                System.out.println(jsonText);
+                ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonText, ExecutorResponse.class);
+
+                // Perform the action using the dedicated Robot function.
+                performAction(executorResponse.action);
+                executionRounds.getLast().descriptions.add(executorResponse.description);
             }
 
-            System.out.println(response.aiMessage().text());
-            Thread.sleep(100_000);
+            Thread.sleep(10_000);
         }
+    }
+
+    private static void performAction(String action) {
+        try {
+            Robot robot = new Robot();
+            int keyCode;
+            // For actions that are all lowercase we can use toLowerCase() for easy mapping.
+            switch (action.toLowerCase()) {
+                case "up":
+                    keyCode = KeyEvent.VK_W;
+                    break;
+                case "down":
+                    keyCode = KeyEvent.VK_S;
+                    break;
+                case "left":
+                    keyCode = KeyEvent.VK_A;
+                    break;
+                case "right":
+                    keyCode = KeyEvent.VK_D;
+                    break;
+                case "start":
+                    // "start" is mapped to "return" (the Enter key)
+                    keyCode = KeyEvent.VK_ENTER;
+                    break;
+                case "select":
+                    keyCode = KeyEvent.VK_SPACE;
+                    break;
+                default:
+                    // For "A" and "B" we want case sensitivity.
+                    if (action.equals("A")) {
+                        keyCode = KeyEvent.VK_L;
+                    } else if (action.equals("B")) {
+                        keyCode = KeyEvent.VK_K;
+                    } else {
+                        throw new IllegalArgumentException("Unknown action: " + action);
+                    }
+            }
+            // Press the key, delay for 100 milliseconds, and then release it.
+            robot.keyPress(keyCode);
+            robot.delay(100);
+            robot.keyRelease(keyCode);
+            System.out.println("Performed action: " + action);
+        } catch (AWTException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static String extractJson(String input) {
+        // Remove code fences if present (e.g., ```json ... ```)
+        input = input.trim();
+        if (input.startsWith("```")) {
+            // Remove the first line and the last line
+            int firstLineBreak = input.indexOf("\n");
+            int lastFence = input.lastIndexOf("```");
+            if (firstLineBreak != -1 && lastFence != -1 && lastFence > firstLineBreak) {
+                input = input.substring(firstLineBreak, lastFence).trim();
+            }
+        }
+        // Find first '{' and last '}' and extract that substring
+        int start = input.indexOf("{");
+        int end = input.lastIndexOf("}");
+        if (start >= 0 && end >= 0 && end > start) {
+            return input.substring(start, end + 1);
+        }
+        throw new IllegalArgumentException("No valid JSON object found in input.");
     }
 }
