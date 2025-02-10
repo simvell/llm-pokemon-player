@@ -21,6 +21,13 @@ public class ScreenCapture
     {
         Robot robot = new Robot();
         BufferedImage screenCapture = robot.createScreenCapture(captureArea);
+        try
+        {
+            saveCapture(screenCapture, "pic.png");
+        } catch (Exception e)
+        {
+            throw new RuntimeException(e);
+        }
         return convertBufferedImageToBase64(screenCapture);
     }
 
