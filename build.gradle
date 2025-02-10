@@ -1,0 +1,19 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.simvel.pokemon'
+version = '1.0-SNAPSHOT'
+
+sourceCompatibility = '21'
+targetCompatibility = '21'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'dev.langchain4j:langchain4j:1.0.0-beta1'
+    implementation 'dev.langchain4j:langchain4j-open-ai:1.0.0-beta1'
+    implementation 'dev.langchain4j:langchain4j-vertex-ai-gemini:1.0.0-beta1'
+}
