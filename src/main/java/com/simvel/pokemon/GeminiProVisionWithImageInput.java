@@ -107,7 +107,7 @@ public class GeminiProVisionWithImageInput
                 
                 Available resources:
                 - The image data which shows current game state
-                - The current execution round's policy and execution descriptions if any: \n\n %s
+                - The current execution round's policy and execution descriptions if any: \n %s
                             
                 Think for a while and then output this:
                 {
