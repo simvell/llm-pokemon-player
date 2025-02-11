@@ -1,5 +1,6 @@
 package com.simvel.pokemon;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatLanguageModel;
@@ -57,27 +58,34 @@ public class GeminiProVisionWithImageInput
     {
     }
 
-    public static void main(String[] args) throws Exception
+    public static void main(String[] args) throws JsonProcessingException
     {
+        ChatLanguageModel plannerModel = VertexAiGeminiChatModel.builder()
+            .project(PROJECT_ID)
+            .location(LOCATION)
+            .modelName(MODEL_ID_THINKING)
+            .maxOutputTokens(8193)
+            .build();
+
+        ChatLanguageModel executionModel = VertexAiGeminiChatModel.builder()
+            .project(PROJECT_ID)
+            .location(LOCATION)
+            .modelName(MODEL_ID_THINKING)
+            .maxOutputTokens(2000)
+            .build();
+
         while (true)
         {
             Rectangle rectangle = new Rectangle(50, 200, 830, 750);
             ScreenCapture screenCapture = new ScreenCapture(rectangle);
-            String base64Data = screenCapture.captureScreen();
-
-            ChatLanguageModel plannerModel = VertexAiGeminiChatModel.builder()
-                .project(PROJECT_ID)
-                .location(LOCATION)
-                .modelName(MODEL_ID_THINKING)
-                .maxOutputTokens(8193)
-                .build();
-
-            ChatLanguageModel executionModel = VertexAiGeminiChatModel.builder()
-                .project(PROJECT_ID)
-                .location(LOCATION)
-                .modelName(MODEL_ID_THINKING)
-                .maxOutputTokens(500)
-                .build();
+            String base64Data;
+            try
+            {
+                base64Data = screenCapture.captureScreen();
+            } catch (AWTException e)
+            {
+                throw new RuntimeException(e);
+            }
 
             boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 5;
 
@@ -186,7 +194,13 @@ public class GeminiProVisionWithImageInput
                 executionRounds.getLast().descriptions.add(executorResponse.description.toString());
             }
 
-            Thread.sleep(10_000);
+            try
+            {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e)
+            {
+                throw new RuntimeException(e);
+            }
         }
     }
 
