@@ -51,10 +51,6 @@ public class GeminiProVisionWithImageInput
 
     public static void main(String[] args) throws Exception
     {
-        // We have one executor and one chief
-        // Every step, the executor
-        // Every 10 steps, the chief steps in to refine the plan
-
         while (true)
         {
             Rectangle rectangle = new Rectangle(50, 200, 850, 750);
@@ -94,7 +90,7 @@ public class GeminiProVisionWithImageInput
                 {
                     "knowledge": (Revised knowledge string here. Stay below 4000 words. Be accurate and keep everything relevant. Omitted knowledge is lost forever)
                     "plan": (Revised plan string here. Stay below 500 words. Be conservative with changes)
-                    "policy": (Policy string for the upcoming 5 steps here. Stay below 500 words. Be instructive)
+                    "policy": (Policy string for the upcoming 5 steps here. Stay below 500 words. Be instructive but do NOT provide exact action sequences)
                 }
                 """.formatted(
                 data.getOrDefault("knowledge", "empty"),
@@ -109,7 +105,7 @@ public class GeminiProVisionWithImageInput
                 - The image data which shows current game state
                 - The current execution round's policy and execution descriptions if any: \n %s
                             
-                Think for a while and then output this:
+                Think for a while, consider already taken actions, and then output this:
                 {
                     "action": (One of the actions: up, down, left, right, A, B, start, select)
                     "description": (Max 50 word description string of why you chose that action given the game screen and policy at hand)
