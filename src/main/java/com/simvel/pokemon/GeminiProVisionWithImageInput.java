@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
 
 import java.awt.*;
@@ -25,7 +26,8 @@ public class GeminiProVisionWithImageInput
     //gemini-2.0-flash-thinking-exp-01-21
     //gemini-2.0-flash-001
     private static final String MODEL_ID = "gemini-2.0-flash-001";
-    private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
+    //private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
+    private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
 
     private static final Map<String, String> data = new HashMap<>();
@@ -72,19 +74,27 @@ public class GeminiProVisionWithImageInput
 
     public static void main(String[] args) throws JsonProcessingException
     {
-        ChatLanguageModel plannerModel = VertexAiGeminiChatModel.builder()
-            .project(PROJECT_ID)
-            .location(LOCATION)
-            .modelName(MODEL_ID_THINKING)
-            .maxOutputTokens(8193)
+        boolean openAiEnabled = false;
+
+        ChatLanguageModel openApiModel = OpenAiChatModel.builder()
+            .modelName("o1-preview")
+            .apiKey(System.getenv("OPENAI_API_KEY"))
             .build();
 
-        ChatLanguageModel executionModel = VertexAiGeminiChatModel.builder()
+        ChatLanguageModel plannerModel = openAiEnabled ? openApiModel : VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
             .location(LOCATION)
             .modelName(MODEL_ID_THINKING)
-            .maxOutputTokens(4000)
+            .maxOutputTokens(8192)
             .build();
+
+        ChatLanguageModel executionModel = openAiEnabled ? openApiModel : VertexAiGeminiChatModel.builder()
+            .project(PROJECT_ID)
+            .location(LOCATION)
+            .modelName(MODEL_ID_THINKING)
+            .maxOutputTokens(8192)
+            .build();
+
 
         while (true)
         {
@@ -158,7 +168,7 @@ public class GeminiProVisionWithImageInput
                         "reflection": String
                         "motivation": String
                     }
-                    "action": String,
+                    "action": String
                 }
                 
                 description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
@@ -183,6 +193,7 @@ public class GeminiProVisionWithImageInput
                 ChatMessage from = UserMessage.from(txt, img);
                 response = plannerModel.chat(from);
                 jsonRes = extractJson(response.aiMessage().text());
+                logToFile(txt.text(), jsonRes);
                 PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes, PlannerResponse.class);
 
                 data.put("knowledge", plannerResponse.knowledge.toString());
@@ -196,6 +207,7 @@ public class GeminiProVisionWithImageInput
                 ChatMessage from = UserMessage.from(txt, img);
                 response = executionModel.chat(from);
                 jsonRes = extractJson(response.aiMessage().text());
+                logToFile(txt.text(), jsonRes);
                 ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes, ExecutorResponse.class);
 
                 performAction(executorResponse.action);
@@ -203,11 +215,10 @@ public class GeminiProVisionWithImageInput
             }
 
             System.out.println(jsonRes);
-            logToFile(txt.text(), jsonRes);
 
             try
             {
-                Thread.sleep(15_000);
+                Thread.sleep(2_000);
             } catch (InterruptedException e)
             {
                 throw new RuntimeException(e);
