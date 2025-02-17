@@ -17,13 +17,13 @@ public class ScreenCapture
         this.captureArea = captureArea;
     }
 
-    public String captureScreen() throws AWTException
+    public String captureScreen(String name) throws AWTException
     {
         Robot robot = new Robot();
         BufferedImage screenCapture = robot.createScreenCapture(captureArea);
         try
         {
-            saveCapture(screenCapture, "pic.png");
+            saveCapture(screenCapture, name + ".png");
         } catch (Exception e)
         {
             throw new RuntimeException(e);

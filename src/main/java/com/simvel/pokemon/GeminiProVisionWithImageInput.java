@@ -7,6 +7,7 @@ import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
+import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -17,6 +18,9 @@ import java.util.*;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import static javax.swing.UIManager.getString;
 
 public class GeminiProVisionWithImageInput
 {
@@ -32,7 +36,7 @@ public class GeminiProVisionWithImageInput
 
     private static final Map<String, String> data = new HashMap<>();
     private static final List<ExecutionRound> executionRounds = new LinkedList<>();
-    private record ExecutionRound(int i, String policy, List<String> descriptions)
+    public record ExecutionRound(int i, String policy, List<String> descriptions)
     {
         @Override
         public String toString()
@@ -74,127 +78,38 @@ public class GeminiProVisionWithImageInput
 
     public static void main(String[] args) throws JsonProcessingException
     {
+        delay(2_000);
         boolean openAiEnabled = false;
+        VisionType visionType = VisionType.MAGNIFIED;
 
         ChatLanguageModel openApiModel = OpenAiChatModel.builder()
             .modelName("o1-preview")
             .apiKey(System.getenv("OPENAI_API_KEY"))
             .build();
 
-        ChatLanguageModel plannerModel = openAiEnabled ? openApiModel : VertexAiGeminiChatModel.builder()
+        ChatLanguageModel model = openAiEnabled ? openApiModel : VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
             .location(LOCATION)
             .modelName(MODEL_ID_THINKING)
             .maxOutputTokens(8192)
             .build();
-
-        ChatLanguageModel executionModel = openAiEnabled ? openApiModel : VertexAiGeminiChatModel.builder()
-            .project(PROJECT_ID)
-            .location(LOCATION)
-            .modelName(MODEL_ID_THINKING)
-            .maxOutputTokens(8192)
-            .build();
-
 
         while (true)
         {
-            Rectangle rectangle = new Rectangle(50, 200, 830, 750);
-            ScreenCapture screenCapture = new ScreenCapture(rectangle);
-            String base64Data;
-            try
-            {
-                base64Data = screenCapture.captureScreen();
-            } catch (AWTException e)
-            {
-                throw new RuntimeException(e);
-            }
+            List<ImageContent> img = getImageContents(visionType);
 
             boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 8;
+            String prompt = PromptBuilder.createPrompt(planningRound, visionType, executionRounds, data);
 
-            ImageContent img = ImageContent.from(base64Data, "image/png");
-
-            int start = Math.max(executionRounds.size() - 8, 0);
-            String plannerPrompt = """
-                You are trying to beat Pokémon Blue. You are currently in planner mode so your job is to restructure the plan so that you can produce viable policy for the executor mode.
-                The executor mode will work ONLY based on its current game screen and policy in a time window of about 10 steps. Do not assume that it knows anything about the grand plan.
-                            
-                Think for a while and then end your response with this json:
-                {
-                    "knowledge": {
-                        "gameState": String,
-                        "location": String,
-                        "learnings": String,
-                        "surprises": String,
-                        "history": String
-                    },
-                    "plan": {
-                        "longTerm": String,
-                        "mediumTerm": String,
-                        "shortTerm": String
-                    },
-                    "policy": String
-                }
-                
-                knowledge: (be accurate and keep everything relevant because omitted knowledge is lost forever)
-                    gameState: Things like your pokemon and item stats
-                    location: Description of your location in two levels of detail. Overall region and approximate position in the region
-                    learnings: Reflections on how you should construct policy for the executor based on how well it achieved what you set out to achieve. Reflections on how well you are understanding the game. Reflections on how well you are structuring this knowledge data. Try to always keep improving and be critical of prior beliefs, evaluate how a very skilled player would have thought and try to emulate it
-                    surprises: A comma separated list of things that you did not anticipate about the game that may be good to know
-                    history: A log of planned milestones achieved so far. Basically, put completed planned objectives here which helps make updated plans
-                plan: (revised plan here)
-                    longTerm: Comma separated. Example: "go to next city, evolve charmander to charizard"
-                    mediumTerm: Comma separated. Example: "beat this trainer, go to pokecenter and heal up"
-                    shortTerm: Comma separated. Example: "get rattata to low hp and try catch it, switch sandshrew to primary pokemon"
-                policy: Policy string to give the executor for the upcoming 8ish steps here. Be instructive but do NOT provide exact action sequences
-                
-                Available resources, for context:
-                1. Your current knowledge and learnings: \n %s
-                2. Your current plan: \n %s
-                3. The log of the last 8 rounds and the executor's descriptions along with the policies the steps abided: \n %s
-                4. The image data at the end of this prompt which shows current game view
-                """.formatted(
-                data.getOrDefault("knowledge", "empty"),
-                data.getOrDefault("plan", "empty"),
-                executionRounds.subList(start, executionRounds.size())
-            );
-
-            String executorPrompt = """
-                You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
-                
-                Think for a while, consider already taken actions, and then end your response this json:
-                {
-                    "description": {
-                        "see": String,
-                        "reflection": String,
-                        "motivation": String
-                    },
-                    "action": String
-                }
-                
-                description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
-                    see: What you see in the image? Be excruciatingly precise in terms of the character's alignments, is dialogue is present, what seems to be selected, and more
-                    reflection: What you think happened since the last execution (if there has been one)? Assume that the action did take place and remember that, in case you notice that the state has not changed at all, this does not mean that the game is malfunctioning, but rather that you are trying to do something like walking into a boundary or interacting with something that is not interactable
-                    motivation: What do you aim to achieve with your action?
-                action: One of the actions: up, down, left, right, A, B, start, select
-                
-                Available resources, for context:
-                1. The current execution round's policy and execution descriptions if any: \n %s
-                2. The image data at the end of this prompt which shows current game view
-                """.formatted(
-                executionRounds.isEmpty() ? "empty" : executionRounds.getLast()
-            );
-
-            ChatResponse response;
-            TextContent txt;
-            String jsonRes;
+            Optional<String> jsonRes = askModel(model, img, prompt);
+            if (jsonRes.isEmpty())
+            {
+                delay(5_000);
+                continue;
+            }
             if (planningRound)
             {
-                txt = TextContent.from(plannerPrompt);
-                ChatMessage from = UserMessage.from(txt, img);
-                response = plannerModel.chat(from);
-                jsonRes = extractJson(response.aiMessage().text());
-                logToFile(txt.text(), jsonRes);
-                PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes, PlannerResponse.class);
+                PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes.get(), PlannerResponse.class);
 
                 data.put("knowledge", plannerResponse.knowledge.toString());
                 data.put("plan", plannerResponse.plan.toString());
@@ -203,27 +118,85 @@ public class GeminiProVisionWithImageInput
             }
             else
             {
-                txt = TextContent.from(executorPrompt);
-                ChatMessage from = UserMessage.from(txt, img);
-                response = executionModel.chat(from);
-                jsonRes = extractJson(response.aiMessage().text());
-                logToFile(txt.text(), jsonRes);
-                ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes, ExecutorResponse.class);
+                ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse.class);
 
                 performAction(executorResponse.action);
                 executionRounds.getLast().descriptions.add(executorResponse.description.toString());
             }
 
-            System.out.println(jsonRes);
+            delay(1_000);
+        }
+    }
 
+    private static void delay(int ms)
+    {
+        try
+        {
+            Thread.sleep(ms);
+        } catch (InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @NotNull
+    private static Optional<String> askModel(ChatLanguageModel plannerModel, List<ImageContent> img, String prompt)
+    {
+        TextContent txt = TextContent.from(prompt);
+        List<Content> contents = Stream.concat(Stream.of(txt), img.stream()).toList();
+        ChatMessage from = UserMessage.from(contents);
+        ChatResponse response;
+        try
+        {
+            response = plannerModel.chat(from);
+        }
+        catch (RuntimeException e)
+        {
+            return Optional.empty();
+        }
+        String jsonRes = extractJson(response.aiMessage().text());
+        logToFile(txt.text(), jsonRes);
+        System.out.println(jsonRes);
+        return Optional.of(jsonRes);
+    }
+
+    public enum VisionType
+    {
+        SINGLE, MAGNIFIED
+    }
+
+    @NotNull
+    private static List<ImageContent> getImageContents(VisionType visionType)
+    {
+        List<Rectangle> rectangles = new ArrayList<>();
+        List<ImageContent> images = new ArrayList<>();
+
+        switch (visionType)
+        {
+            case SINGLE -> rectangles.add(new Rectangle(50, 200, 830, 750));
+            case MAGNIFIED ->
+            {
+                rectangles.add(new Rectangle(50, 200, 830, 750));
+                rectangles.add(new Rectangle(245, 415, 285, 290));
+            }
+        }
+
+        for (Rectangle rectangle : rectangles)
+        {
+            ScreenCapture screenCapture = new ScreenCapture(rectangle);
+            String base64Data;
             try
             {
-                Thread.sleep(1_000);
-            } catch (InterruptedException e)
+                base64Data = screenCapture.captureScreen("pic" + rectangle.getX());
+            } catch (AWTException e)
             {
                 throw new RuntimeException(e);
             }
+            ImageContent img = ImageContent.from(base64Data, "image/png");
+            images.add(img);
         }
+
+        return images;
     }
 
     private static void performAction(String action) {
@@ -285,7 +258,9 @@ public class GeminiProVisionWithImageInput
         }
     }
 
-    private static String extractJson(String input) {
+    private static String extractJson(String input)
+    {
+        input = sanitizeJsonString(input);
         // Remove code fences if present (e.g., ```json ... ```)
         input = input.trim();
         if (input.startsWith("```")) {
@@ -300,8 +275,15 @@ public class GeminiProVisionWithImageInput
         int start = input.indexOf("{");
         int end = input.lastIndexOf("}");
         if (start >= 0 && end >= 0 && end > start) {
-            return input.substring(start, end + 1);
+            String substring = input.substring(start, end + 1);
+
+            return substring;
         }
         throw new IllegalArgumentException("No valid JSON object found in input: \n %s".formatted(input));
+    }
+
+    public static String sanitizeJsonString(String json) {
+        return json
+            .replace("\\'", "'");
     }
 }

@@ -1,0 +1,99 @@
+package com.simvel.pokemon;
+
+import java.util.List;
+import java.util.Map;
+
+public class PromptBuilder
+{
+    public static String createPrompt(boolean planningRound, GeminiProVisionWithImageInput.VisionType visionType, List<GeminiProVisionWithImageInput.ExecutionRound> executionRounds, Map<String, String> data)
+    {
+        String prompt;
+
+        String imageContextDescription = null;
+
+        switch (visionType)
+        {
+            case SINGLE -> imageContextDescription = "The image data at the end of this prompt which shows current game view";
+            case MAGNIFIED -> imageContextDescription = "The data of two images at the end of this prompt which shows current game view, and a magnified view of only the character and its immediate surroundings (relevant when in overworld). The magnified view shows the four squares that can be moved to along with the four diagonally adjacent squares";
+        }
+
+        int start = Math.max(executionRounds.size() - 8, 0);
+        if (planningRound)
+        {
+            prompt = """
+                You are trying to beat Pokémon Blue. You are currently in planner mode so your job is to restructure the plan so that you can produce viable policy for the executor mode.
+                The executor mode will work ONLY based on its current game screen and policy in a time window of about 10 steps. Do not assume that it knows anything about the grand plan.
+                            
+                Think for a while and then end your response with this json:
+                {
+                    "knowledge": {
+                        "gameState": String,
+                        "location": String,
+                        "learnings": String,
+                        "surprises": String,
+                        "history": String
+                    },
+                    "plan": {
+                        "longTerm": String,
+                        "mediumTerm": String,
+                        "shortTerm": String
+                    },
+                    "policy": String
+                }
+                                
+                knowledge: (be accurate and keep everything relevant because omitted knowledge is lost forever)
+                    gameState: Things like your pokemon and item stats
+                    location: Description of your location in two levels of detail. Overall region and approximate position in the region
+                    learnings: Reflections on how you should construct policy for the executor based on how well it achieved what you set out to achieve. Reflections on how well you are understanding the game. Reflections on how well you are structuring this knowledge data. Try to always keep improving and be critical of prior beliefs, evaluate how a very skilled player would have thought and try to emulate it
+                    surprises: A comma separated list of things that you did not anticipate about the game that may be good to know
+                    history: A log of planned milestones achieved so far. Basically, put completed planned objectives here which helps make updated plans
+                plan: (revised plan here)
+                    longTerm: Comma separated. Example: "go to next city, evolve charmander to charizard"
+                    mediumTerm: Comma separated. Example: "beat this trainer, go to pokecenter and heal up"
+                    shortTerm: Comma separated. Example: "get rattata to low hp and try catch it, switch sandshrew to primary pokemon"
+                policy: Policy string to give the executor for the upcoming 8ish steps here. Be instructive but do NOT provide exact action sequences
+                                
+                Available resources, for context:
+                1. Your current knowledge and learnings: \n %s
+                2. Your current plan: \n %s
+                3. The log of the last 8 rounds and the executor's descriptions along with the policies the steps abided: \n %s
+                4. %s
+                """.formatted(
+                data.getOrDefault("knowledge", "empty"),
+                data.getOrDefault("plan", "empty"),
+                executionRounds.subList(start, executionRounds.size()),
+                imageContextDescription
+            );
+        }
+        else
+        {
+            prompt = """
+            You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
+            
+            Think for a while, consider already taken actions, and then end your response this json:
+            {
+                "description": {
+                    "see": String,
+                    "reflection": String,
+                    "motivation": String
+                },
+                "action": String
+            }
+            
+            description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
+                see: What you see in the image? Be excruciatingly precise in terms of the character's alignments, is dialogue is present, what seems to be selected, and more. Note that if your last move was to the left, the character most likely is facing left, so use this knowledge to calibrate your intuition of what sprite corresponds to which direction
+                reflection: What you think happened since the last execution (if there has been one)? Assume that the action did take place and remember that, in case you notice that the state has not changed at all, this does not mean that the game is malfunctioning, but rather that you are trying to do something like walking into a boundary or interacting with something that is not interactable
+                motivation: What do you aim to achieve with your action?
+            action: One of the actions: up, down, left, right, A, B, start, select
+            
+            Available resources, for context:
+            1. The current execution round's policy and execution descriptions if any: \n %s
+            2. %s
+            """.formatted(
+                executionRounds.isEmpty() ? "empty" : executionRounds.getLast(),
+                imageContextDescription
+            );
+        }
+        return prompt;
+    }
+}
