@@ -258,13 +258,16 @@ public class GeminiProVisionWithImageInput
                         keyCode = KeyEvent.VK_K;
                     } else {
                         System.out.println("No action");
+                        keyCode = 0;
                     }
             }
-            // Press the key, delay for 100 milliseconds, and then release it.
-            robot.keyPress(keyCode);
-            robot.delay(150);
-            robot.keyRelease(keyCode);
-            System.out.println("Performed action: " + action);
+            if (keyCode != 0)
+            {
+                robot.keyPress(keyCode);
+                robot.delay(150);
+                robot.keyRelease(keyCode);
+                System.out.println("Performed action: " + action);
+            }
         } catch (AWTException e) {
             e.printStackTrace();
         }
