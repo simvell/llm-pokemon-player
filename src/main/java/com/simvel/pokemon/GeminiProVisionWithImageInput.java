@@ -37,7 +37,7 @@ public class GeminiProVisionWithImageInput
                 Policy: %s
                 Execution descriptions so far: %s
                 """.formatted(i, policy, IntStream.range(0, descriptions.size())
-                .mapToObj(i -> i + ". " + descriptions.get(i))
+                .mapToObj(i -> "Action " + i + 1 + ": " + descriptions.get(i))
                 .collect(Collectors.joining("\n")));
         }
     }
@@ -45,7 +45,7 @@ public class GeminiProVisionWithImageInput
     private record PlannerResponse(PlannerKnowledge knowledge, PlannerPlan plan, String policy)
     {
     }
-    private record PlannerKnowledge(String gameState, String location, String executorLearnings, String surprises, String history)
+    private record PlannerKnowledge(String gameState, String location, String learnings, String surprises, String history)
     {
     }
     private record PlannerPlan(String longTerm, String mediumTerm, String shortTerm)
@@ -71,7 +71,7 @@ public class GeminiProVisionWithImageInput
             .project(PROJECT_ID)
             .location(LOCATION)
             .modelName(MODEL_ID_THINKING)
-            .maxOutputTokens(2000)
+            .maxOutputTokens(4000)
             .build();
 
         while (true)
@@ -87,27 +87,27 @@ public class GeminiProVisionWithImageInput
                 throw new RuntimeException(e);
             }
 
-            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 5;
+            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 8;
 
             ImageContent img = ImageContent.from(base64Data, "image/png");
 
-            int start = Math.max(executionRounds.size() - 5, 0);
+            int start = Math.max(executionRounds.size() - 8, 0);
             String plannerPrompt = """
                 You are trying to beat Pokémon Blue. You are currently in planner mode so your job is to restructure the plan so that you can produce viable policy for the executor mode.
                 The executor mode will work ONLY based on its current game screen and policy in a time window of about 10 steps. Do not assume that it knows anything about the grand plan.
                             
                 Available resources:
-                1. The image data which shows current game state
+                1. The image data at the end of this prompt which shows current game view
                 2. Your current knowledge and learnings: \n %s
                 3. Your current plan: \n %s
-                4. The log of the last 5 rounds and the executor's descriptions along with the policies the steps abided: \n %s
+                4. The log of the last 8 rounds and the executor's descriptions along with the policies the steps abided: \n %s
                             
                 Think for a while, taking into account the resources above, and then output this json:
                 {
                     "knowledge": {
                         "gameState": String,
                         "location": String,
-                        "executorLearnings": String,
+                        "learnings": String,
                         "surprises": String,
                         "history": String
                     },
@@ -122,14 +122,14 @@ public class GeminiProVisionWithImageInput
                 knowledge: (be accurate and keep everything relevant because omitted knowledge is lost forever)
                     gameState: Things like your pokemon and item stats
                     location: Description of your location in two levels of detail. Overall region and approximate position in the region
-                    executorLearnings: Reflections on how you should construct policy for the executor based on how well it achieved what you set out to achieve
+                    learnings: Reflections on how you should construct policy for the executor based on how well it achieved what you set out to achieve. Reflections on how well you are understanding the game. Reflections on how well you are structuring this knowledge data. Try to always keep improving and be critical of prior beliefs, evaluate how a very skilled player would have thought and try to emulate it
                     surprises: A comma separated list of things that you did not anticipate about the game that may be good to know
                     history: A log of planned milestones achieved so far. Basically, put completed planned objectives here which helps make updated plans
                 plan: (revised plan here)
                     longTerm: Comma separated. Example: "go to next city, evolve charmander to charizard"
                     mediumTerm: Comma separated. Example: "beat this trainer, go to pokecenter and heal up"
                     shortTerm: Comma separated. Example: "get rattata to low hp and try catch it, switch sandshrew to primary pokemon"
-                policy: Policy string to give the executor for the upcoming 3-7ish steps here. Be instructive but do NOT provide exact action sequences
+                policy: Policy string to give the executor for the upcoming 8ish steps here. Be instructive but do NOT provide exact action sequences
                 """.formatted(
                 data.getOrDefault("knowledge", "empty"),
                 data.getOrDefault("plan", "empty"),
@@ -140,7 +140,7 @@ public class GeminiProVisionWithImageInput
                 You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
                 
                 Available resources:
-                1. The image data which shows current game state
+                1. The image data at the end of this prompt which shows current game view
                 2. The current execution round's policy and execution descriptions if any: \n %s
                             
                 Think for a while, consider already taken actions, and then output this json:
@@ -154,8 +154,8 @@ public class GeminiProVisionWithImageInput
                 }
                 
                 description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
-                    see: What you see?
-                    reflection: What you think happened since the last execution (if there has been one)?
+                    see: What you see in the image? Be excruciatingly precise in terms of the character's alignments, is dialogue is present, what seems to be selected, and more
+                    reflection: What you think happened since the last execution (if there has been one)? Assume that the action did take place and remember that, in case you notice that the state has not changed at all, this does not mean that the game is malfunctioning, but rather that you are trying to do something like walking into a boundary or interacting with something that is not interactable
                     motivation: What do you aim to achieve with your action?
                 action: One of the actions: up, down, left, right, A, B, start, select
                 """.formatted(
@@ -166,7 +166,7 @@ public class GeminiProVisionWithImageInput
             if (planningRound)
             {
                 TextContent txt = TextContent.from(plannerPrompt);
-                ChatMessage from = UserMessage.from(img, txt);
+                ChatMessage from = UserMessage.from(txt, img);
                 response = plannerModel.chat(from);
                 System.out.println(response.aiMessage().text());
                 String jsonText = extractJson(response.aiMessage().text());
@@ -181,10 +181,8 @@ public class GeminiProVisionWithImageInput
             else
             {
                 TextContent txt = TextContent.from(executorPrompt);
-                ChatMessage from = UserMessage.from(img, txt);
-                //System.out.println(executorPrompt);
+                ChatMessage from = UserMessage.from(txt, img);
                 response = executionModel.chat(from);
-                System.out.println("execution response: " + response.aiMessage().text());
                 String jsonText = extractJson(response.aiMessage().text());
                 System.out.println(jsonText);
                 ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonText, ExecutorResponse.class);
@@ -196,7 +194,7 @@ public class GeminiProVisionWithImageInput
 
             try
             {
-                Thread.sleep(10_000);
+                Thread.sleep(15_000);
             } catch (InterruptedException e)
             {
                 throw new RuntimeException(e);
@@ -241,7 +239,7 @@ public class GeminiProVisionWithImageInput
             }
             // Press the key, delay for 100 milliseconds, and then release it.
             robot.keyPress(keyCode);
-            robot.delay(100);
+            robot.delay(150);
             robot.keyRelease(keyCode);
             System.out.println("Performed action: " + action);
         } catch (AWTException e) {
