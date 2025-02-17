@@ -118,7 +118,7 @@ public class GeminiProVisionWithImageInput
                 You are trying to beat Pokémon Blue. You are currently in planner mode so your job is to restructure the plan so that you can produce viable policy for the executor mode.
                 The executor mode will work ONLY based on its current game screen and policy in a time window of about 10 steps. Do not assume that it knows anything about the grand plan.
                             
-                Think for a while, taking into account the resources above, and then output this json:
+                Think for a while and then end your response with this json:
                 {
                     "knowledge": {
                         "gameState": String,
@@ -161,13 +161,13 @@ public class GeminiProVisionWithImageInput
             String executorPrompt = """
                 You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
                 
-                Think for a while, consider already taken actions, and then output this json:
+                Think for a while, consider already taken actions, and then end your response this json:
                 {
                     "description": {
-                        "see": String
-                        "reflection": String
+                        "see": String,
+                        "reflection": String,
                         "motivation": String
-                    }
+                    },
                     "action": String
                 }
                 
@@ -218,7 +218,7 @@ public class GeminiProVisionWithImageInput
 
             try
             {
-                Thread.sleep(2_000);
+                Thread.sleep(1_000);
             } catch (InterruptedException e)
             {
                 throw new RuntimeException(e);
@@ -252,13 +252,12 @@ public class GeminiProVisionWithImageInput
                     keyCode = KeyEvent.VK_SPACE;
                     break;
                 default:
-                    // For "A" and "B" we want case sensitivity.
-                    if (action.equals("A")) {
+                    if (action.equalsIgnoreCase("A")) {
                         keyCode = KeyEvent.VK_L;
-                    } else if (action.equals("B")) {
+                    } else if (action.equalsIgnoreCase("B")) {
                         keyCode = KeyEvent.VK_K;
                     } else {
-                        throw new IllegalArgumentException("Unknown action: " + action);
+                        System.out.println("No action");
                     }
             }
             // Press the key, delay for 100 milliseconds, and then release it.
