@@ -1,5 +1,7 @@
 package com.simvel.pokemon;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 import java.util.Map;
 
@@ -9,13 +11,8 @@ public class PromptBuilder
     {
         String prompt;
 
-        String imageContextDescription = null;
-
-        switch (visionType)
-        {
-            case SINGLE -> imageContextDescription = "The image data at the end of this prompt which shows current game view";
-            case MAGNIFIED -> imageContextDescription = "The data of two images at the end of this prompt which shows current game view, and a magnified view of only the character and its immediate surroundings (relevant when in overworld). The magnified view shows the four squares that can be moved to along with the four diagonally adjacent squares";
-        }
+        String imageContextDescription = getImageContextDescription(visionType);
+        String gridInstruction = getGridInstruction(visionType);
 
         int start = Math.max(executionRounds.size() - 8, 0);
         if (planningRound)
@@ -70,7 +67,7 @@ public class PromptBuilder
             prompt = """
             You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
             
-            Think for a while, consider already taken actions, and then end your response this json:
+            Think for a while, consider already taken actions, and then end your response this json (remember to adhere to json rules with appropriate punctuation etc):
             {
                 "description": {
                     "see": String,
@@ -81,7 +78,7 @@ public class PromptBuilder
             }
             
             description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
-                see: What you see in the image? Be excruciatingly precise in terms of the character's alignments, is dialogue is present, what seems to be selected, and more. Note that if your last move was to the left, the character most likely is facing left, so use this knowledge to calibrate your intuition of what sprite corresponds to which direction
+                see: If in the overworld, make a %s. Else, make an appropriate text representation of what you see
                 reflection: What you think happened since the last execution (if there has been one)? Assume that the action did take place and remember that, in case you notice that the state has not changed at all, this does not mean that the game is malfunctioning, but rather that you are trying to do something like walking into a boundary or interacting with something that is not interactable
                 motivation: What do you aim to achieve with your action?
             action: One of the actions: up, down, left, right, A, B, start, select
@@ -90,10 +87,29 @@ public class PromptBuilder
             1. The current execution round's policy and execution descriptions if any: \n %s
             2. %s
             """.formatted(
+                gridInstruction,
                 executionRounds.isEmpty() ? "empty" : executionRounds.getLast(),
                 imageContextDescription
             );
         }
         return prompt;
+    }
+
+    private static String getGridInstruction(GeminiProVisionWithImageInput.VisionType visionType)
+    {
+        return switch (visionType)
+        {
+            case SINGLE -> "10x9 grid of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 4th column). Only construct the grids based on images, don't just copy what previous actions saw";
+            case MAGNIFIED -> "10x9 grid of the full image and a 3x3 grid of the magnified image of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up of single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 4th column in the full image and 2nd row 2nd column in the magnified image). Only construct the grids based on images, don't just copy what previous actions saw";
+        };
+    }
+
+    private static String getImageContextDescription(GeminiProVisionWithImageInput.VisionType visionType)
+    {
+        return switch (visionType)
+        {
+            case SINGLE -> "The image data at the end of this prompt which shows current game view";
+            case MAGNIFIED -> "The data of two images at the end of this prompt which shows current game view, and a magnified view of only the player and its immediate surroundings (relevant when in overworld). The magnified view shows the four squares that can be moved to along with the four diagonally adjacent squares";
+        };
     }
 }

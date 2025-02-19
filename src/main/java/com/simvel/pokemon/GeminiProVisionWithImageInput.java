@@ -33,7 +33,6 @@ public class GeminiProVisionWithImageInput
     //private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
     private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
-
     private static final Map<String, String> data = new HashMap<>();
     private static final List<ExecutionRound> executionRounds = new LinkedList<>();
     public record ExecutionRound(int i, String policy, List<String> descriptions)
@@ -78,7 +77,7 @@ public class GeminiProVisionWithImageInput
 
     public static void main(String[] args) throws JsonProcessingException
     {
-        delay(2_000);
+        delay(4_000);
         boolean openAiEnabled = false;
         VisionType visionType = VisionType.MAGNIFIED;
 
@@ -284,6 +283,8 @@ public class GeminiProVisionWithImageInput
 
     public static String sanitizeJsonString(String json) {
         return json
-            .replace("\\'", "'");
+            .replace("\\'", "'")
+            .replaceAll("\\\\(?!n)", "");
     }
+
 }
