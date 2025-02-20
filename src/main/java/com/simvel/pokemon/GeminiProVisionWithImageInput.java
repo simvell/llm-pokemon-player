@@ -20,8 +20,6 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import static javax.swing.UIManager.getString;
-
 public class GeminiProVisionWithImageInput
 {
     // gcloud init
@@ -30,8 +28,8 @@ public class GeminiProVisionWithImageInput
     //gemini-2.0-flash-thinking-exp-01-21
     //gemini-2.0-flash-001
     private static final String MODEL_ID = "gemini-2.0-flash-001";
-    //private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
-    private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
+    private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
+    //private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
     private static final Map<String, String> data = new HashMap<>();
     private static final List<ExecutionRound> executionRounds = new LinkedList<>();
@@ -62,16 +60,27 @@ public class GeminiProVisionWithImageInput
     private record ExecutorResponse(String action, ExecutorDescription description)
     {
     }
-    private record ExecutorDescription(String see, String reflection, String motivation)
+    public record VisionResponse(String grid, String keys, String dialogue)
     {
         @Override
         public String toString()
         {
             return """
-                See: %s
+                Grid: %s
+                Keys: %s
+                Dialogue: %s
+                """.formatted(grid, keys, dialogue);
+        }
+    }
+    private record ExecutorDescription(String reflection, String motivation)
+    {
+        @Override
+        public String toString()
+        {
+            return """
                 Reflection: %s
                 Motivation: %s
-                """.formatted(see, reflection, motivation);
+                """.formatted(reflection, motivation);
         }
     }
 
@@ -98,16 +107,13 @@ public class GeminiProVisionWithImageInput
             List<ImageContent> img = getImageContents(visionType);
 
             boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 8;
-            String prompt = PromptBuilder.createPrompt(planningRound, visionType, executionRounds, data);
 
-            Optional<String> jsonRes = askModel(model, img, prompt);
-            if (jsonRes.isEmpty())
-            {
-                delay(5_000);
-                continue;
-            }
+            Optional<String> jsonResVision;
+            Optional<String> jsonRes;
             if (planningRound)
             {
+                jsonRes = askModel(model, img, PromptBuilder.createPrompt(PromptType.PLAN, visionType, executionRounds, data, null));
+                if (extracted(jsonRes)) continue;
                 PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes.get(), PlannerResponse.class);
 
                 data.put("knowledge", plannerResponse.knowledge.toString());
@@ -117,14 +123,29 @@ public class GeminiProVisionWithImageInput
             }
             else
             {
+                jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PromptType.SEE, visionType, executionRounds, null, null));
+                if (extracted(jsonResVision)) continue;
+                VisionResponse visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse.class);
+                jsonRes = askModel(model, List.of(), PromptBuilder.createPrompt(PromptType.ACT, visionType, executionRounds, null, visionResponse));
+                if (extracted(jsonRes)) continue;
                 ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse.class);
 
                 performAction(executorResponse.action);
-                executionRounds.getLast().descriptions.add(executorResponse.description.toString());
+                executionRounds.getLast().descriptions.add(executorResponse.description.toString() + "\n" +  visionResponse);
             }
 
             delay(1_000);
         }
+    }
+
+    private static boolean extracted(Optional<String> jsonRes)
+    {
+        if (jsonRes.isEmpty())
+        {
+            delay(5_000);
+            return true;
+        }
+        return false;
     }
 
     private static void delay(int ms)
@@ -139,15 +160,15 @@ public class GeminiProVisionWithImageInput
     }
 
     @NotNull
-    private static Optional<String> askModel(ChatLanguageModel plannerModel, List<ImageContent> img, String prompt)
+    private static Optional<String> askModel(ChatLanguageModel model, List<ImageContent> img, String prompt)
     {
         TextContent txt = TextContent.from(prompt);
         List<Content> contents = Stream.concat(Stream.of(txt), img.stream()).toList();
-        ChatMessage from = UserMessage.from(contents);
+        ChatMessage userMessage = UserMessage.from(contents);
         ChatResponse response;
         try
         {
-            response = plannerModel.chat(from);
+            response = model.chat(userMessage);
         }
         catch (RuntimeException e)
         {
@@ -162,6 +183,11 @@ public class GeminiProVisionWithImageInput
     public enum VisionType
     {
         SINGLE, MAGNIFIED
+    }
+
+    public enum PromptType
+    {
+        PLAN, SEE, ACT
     }
 
     @NotNull
@@ -191,7 +217,7 @@ public class GeminiProVisionWithImageInput
             {
                 throw new RuntimeException(e);
             }
-            ImageContent img = ImageContent.from(base64Data, "image/png");
+            ImageContent img = ImageContent.from(base64Data, "image/png", ImageContent.DetailLevel.HIGH);
             images.add(img);
         }
 

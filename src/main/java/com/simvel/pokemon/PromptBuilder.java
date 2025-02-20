@@ -1,23 +1,19 @@
 package com.simvel.pokemon;
 
-import org.jetbrains.annotations.Nullable;
-
 import java.util.List;
 import java.util.Map;
 
 public class PromptBuilder
 {
-    public static String createPrompt(boolean planningRound, GeminiProVisionWithImageInput.VisionType visionType, List<GeminiProVisionWithImageInput.ExecutionRound> executionRounds, Map<String, String> data)
+    public static String createPrompt(GeminiProVisionWithImageInput.PromptType promptType, GeminiProVisionWithImageInput.VisionType visionType, List<GeminiProVisionWithImageInput.ExecutionRound> executionRounds, Map<String, String> data, GeminiProVisionWithImageInput.VisionResponse visionResponse)
     {
-        String prompt;
-
         String imageContextDescription = getImageContextDescription(visionType);
         String gridInstruction = getGridInstruction(visionType);
 
         int start = Math.max(executionRounds.size() - 8, 0);
-        if (planningRound)
+        return switch (promptType)
         {
-            prompt = """
+            case PLAN -> """
                 You are trying to beat Pokémon Blue. You are currently in planner mode so your job is to restructure the plan so that you can produce viable policy for the executor mode.
                 The executor mode will work ONLY based on its current game screen and policy in a time window of about 10 steps. Do not assume that it knows anything about the grand plan.
                             
@@ -61,16 +57,30 @@ public class PromptBuilder
                 executionRounds.subList(start, executionRounds.size()),
                 imageContextDescription
             );
-        }
-        else
-        {
-            prompt = """
+            case SEE -> """
+            You are trying to beat Pokémon Blue. You are currently in vision mode so your job is just to create a reduced representation of what you see, which is then used by the plan and act modes
+            
+            Think for a while, and then end your response this json (remember to adhere to json rules with appropriate punctuation and do not extend the schema):
+            {
+                "grid": String,
+                "keys": String
+                "dialogue": String
+            }
+            
+            grid: Taking into account the game screen:
+                If in the overworld, make a %s
+            keys: Explain what each symbol means
+            dialogue: The text in the dialogue window. If no dialogue is up, say "empty"
+            
+            Available resources, for context:
+            1. %s
+            """.formatted(gridInstruction, imageContextDescription);
+            case ACT -> """
             You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
             
             Think for a while, consider already taken actions, and then end your response this json (remember to adhere to json rules with appropriate punctuation etc):
             {
                 "description": {
-                    "see": String,
                     "reflection": String,
                     "motivation": String
                 },
@@ -78,29 +88,41 @@ public class PromptBuilder
             }
             
             description: Taking into account the game screen, the policy at hand, and what previous executions during the current round described, answer these questions in one sentence each:
-                see: If in the overworld, make a %s. Else, make an appropriate text representation of what you see
                 reflection: What you think happened since the last execution (if there has been one)? Assume that the action did take place and remember that, in case you notice that the state has not changed at all, this does not mean that the game is malfunctioning, but rather that you are trying to do something like walking into a boundary or interacting with something that is not interactable
                 motivation: What do you aim to achieve with your action?
             action: One of the actions: up, down, left, right, A, B, start, select
             
             Available resources, for context:
             1. The current execution round's policy and execution descriptions if any: \n %s
-            2. %s
+            2. The vision data from the vision model: %s
             """.formatted(
-                gridInstruction,
                 executionRounds.isEmpty() ? "empty" : executionRounds.getLast(),
-                imageContextDescription
+                visionResponse
             );
-        }
-        return prompt;
+        };
     }
 
     private static String getGridInstruction(GeminiProVisionWithImageInput.VisionType visionType)
     {
         return switch (visionType)
         {
-            case SINGLE -> "10x9 grid of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 4th column). Only construct the grids based on images, don't just copy what previous actions saw";
-            case MAGNIFIED -> "10x9 grid of the full image and a 3x3 grid of the magnified image of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up of single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 4th column in the full image and 2nd row 2nd column in the magnified image). Only construct the grids based on images, don't just copy what previous actions saw";
+            case SINGLE -> "10x9 grid of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 5th column)";
+            case MAGNIFIED -> "3x3 grid of the magnified image and a 10x9 grid of the full image. Use symbols and include a map of what each symbol represents. The grid must only be made up of single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 5th column in the full image and 2nd row 2nd column in the magnified image). Example:" +
+                "G G S\n" +
+                "G P G\n" +
+                "G G G\n" +
+                "\n" +
+                "G G G G G G G G G G\n" +
+                "B B G G G G B B B B\n" +
+                "B B G G G G B B B B\n" +
+                "B B G G G S B D B B\n" +
+                "G G G G P G G G G G\n" +
+                "G G G G G G G G G G\n" +
+                "G N G G B B B B B B\n" +
+                "F S B B B B B B B B\n" +
+                "G G G G B B B B B B\n" +
+                "\n" +
+                "Keys: P: Player, B: House Body, D: Door, G: Grass, S: Sign, N: NPC, F: Fence";
         };
     }
 
