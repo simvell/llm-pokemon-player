@@ -5,10 +5,9 @@ import java.util.Map;
 
 public class PromptBuilder
 {
-    public static String createPrompt(GeminiProVisionWithImageInput.PromptType promptType, GeminiProVisionWithImageInput.VisionType visionType, List<GeminiProVisionWithImageInput.ExecutionRound> executionRounds, Map<String, String> data, GeminiProVisionWithImageInput.VisionResponse visionResponse)
+    public static String createPrompt(PlayingAgent.PromptType promptType, PlayingAgent.VisionType visionType, List<PlayingAgent.ExecutionRound> executionRounds, Map<String, String> data, PlayingAgent.VisionResponse visionResponse)
     {
         String imageContextDescription = getImageContextDescription(visionType);
-        String gridInstruction = getGridInstruction(visionType);
 
         int start = Math.max(executionRounds.size() - 8, 0);
         return switch (promptType)
@@ -60,21 +59,37 @@ public class PromptBuilder
             case SEE -> """
             You are trying to beat Pokémon Blue. You are currently in vision mode so your job is just to create a reduced representation of what you see, which is then used by the plan and act modes
             
-            Think for a while, and then end your response this json (remember to adhere to json rules with appropriate punctuation and do not extend the schema):
+            If the entire world is the overworld (no dialogue, menu, or battle is present), describe the view holistically. Then, make an elaborate description of each of the 10x9 grid tiles, outlined by the red lines. Finally, output a list of lists grid of symbolic labels and keys corresponding to these symbols
+            
+            Example:
             {
-                "grid": String,
-                "keys": String
-                "dialogue": String
+                "grid": [
+                    ["G", "G", "G", "G", "G", "G", "G", "G", "G", "G"],
+                    ["B", "B", "G", "G", "G", "G", "B", "B", "B", "B"],
+                    ["B", "B", "G", "G", "G", "G", "B", "B", "B", "B"],
+                    ["B", "B", "G", "G", "G", "S", "B", "D", "B", "B"],
+                    ["G", "G", "G", "G", "P", "G", "G", "G", "G", "G"],
+                    ["G", "G", "G", "G", "G", "G", "G", "G", "G", "G"],
+                    ["G", "N", "G", "G", "B", "B", "B", "B", "B", "B"],
+                    ["F", "S", "G", "G", "G", "B", "B", "B", "B", "B"],
+                    ["G", "G", "G", "G", "G", "B", "B", "B", "B", "B"]
+                ],
+                "keys": {
+                    "P": "Player",
+                    "B": "House",
+                    "D": "Door",
+                    "G": "Grass",
+                    "S": "Sign,
+                    "N": "NPC,
+                    "F": "Fence"
+                }
             }
             
-            grid: Taking into account the game screen:
-                If in the overworld, make a %s
-            keys: Explain what each symbol means
-            dialogue: The text in the dialogue window. If no dialogue is up, say "empty"
+            Note that the player is always on row 5 column 5.
             
             Available resources, for context:
             1. %s
-            """.formatted(gridInstruction, imageContextDescription);
+            """.formatted(imageContextDescription);
             case ACT -> """
             You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
             
@@ -102,11 +117,23 @@ public class PromptBuilder
         };
     }
 
-    private static String getGridInstruction(GeminiProVisionWithImageInput.VisionType visionType)
+    private static String getGridInstruction(PlayingAgent.VisionType visionType)
     {
         return switch (visionType)
         {
-            case SINGLE -> "10x9 grid of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 5th column)";
+            case SINGLE -> "10x9 grid of what you see. Use symbols and include a map of what each symbol represents. The grid must only be made up single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 5th column) Example:" +
+                "\n" +
+                "G G G G G G G G G G\n" +
+                "B B G G G G B B B B\n" +
+                "B B G G G G B B B B\n" +
+                "B B G G G S B D B B\n" +
+                "G G G G P G G G G G\n" +
+                "G G G G G G G G G G\n" +
+                "G N G G B B B B B B\n" +
+                "F S B B B B B B B B\n" +
+                "G G G G B B B B B B\n" +
+                "\n" +
+                "Keys: P: Player, B: House Body, D: Door, G: Grass, S: Sign, N: NPC, F: Fence";
             case MAGNIFIED -> "3x3 grid of the magnified image and a 10x9 grid of the full image. Use symbols and include a map of what each symbol represents. The grid must only be made up of single symbols, spaces, and new lines. Note that the player is always in the middle (5th row, 5th column in the full image and 2nd row 2nd column in the magnified image). Example:" +
                 "G G S\n" +
                 "G P G\n" +
@@ -126,7 +153,7 @@ public class PromptBuilder
         };
     }
 
-    private static String getImageContextDescription(GeminiProVisionWithImageInput.VisionType visionType)
+    private static String getImageContextDescription(PlayingAgent.VisionType visionType)
     {
         return switch (visionType)
         {

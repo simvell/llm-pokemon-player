@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-public class GeminiProVisionWithImageInput
+public class PlayingAgent
 {
     // gcloud init
     // gcloud auth application-default login
@@ -88,7 +88,7 @@ public class GeminiProVisionWithImageInput
     {
         delay(4_000);
         boolean openAiEnabled = false;
-        VisionType visionType = VisionType.MAGNIFIED;
+        VisionType visionType = VisionType.SINGLE;
 
         ChatLanguageModel openApiModel = OpenAiChatModel.builder()
             .modelName("o1-preview")
