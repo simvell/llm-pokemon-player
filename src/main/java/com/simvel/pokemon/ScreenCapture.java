@@ -21,6 +21,7 @@ public class ScreenCapture
     {
         Robot robot = new Robot();
         BufferedImage screenCapture = robot.createScreenCapture(captureArea);
+        screenCapture = addGridLines(screenCapture, 85, 85, Color.RED);
         try
         {
             saveCapture(screenCapture, name + ".png");
@@ -29,6 +30,37 @@ public class ScreenCapture
             throw new RuntimeException(e);
         }
         return convertBufferedImageToBase64(screenCapture);
+    }
+
+    public static BufferedImage addGridLines(BufferedImage image, int tileWidth, int tileHeight, Color gridColor) {
+        if (image == null) {
+            return null; // Or throw an exception if you prefer
+        }
+
+        Graphics2D g2d = image.createGraphics();
+        if (g2d == null) {
+            return image; // Or handle the error appropriately
+        }
+
+        try {
+            g2d.setColor(gridColor);
+            g2d.setStroke(new BasicStroke(1)); // Set grid line thickness (1 pixel in this case)
+
+            // Draw vertical grid lines
+            for (int x = tileWidth; x < image.getWidth(); x += tileWidth) {
+                g2d.drawLine(x, 0, x, image.getHeight());
+            }
+
+            // Draw horizontal grid lines
+            for (int y = tileHeight; y < image.getHeight(); y += tileHeight) {
+                g2d.drawLine(0, y, image.getWidth(), y);
+            }
+
+        } finally {
+            g2d.dispose(); // Dispose of the Graphics2D object to release resources
+        }
+
+        return image;
     }
 
     public void saveCapture(BufferedImage image, String filePath) throws Exception

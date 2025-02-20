@@ -175,7 +175,7 @@ public class GeminiProVisionWithImageInput
             case SINGLE -> rectangles.add(new Rectangle(50, 200, 830, 750));
             case MAGNIFIED ->
             {
-                rectangles.add(new Rectangle(50, 200, 830, 750));
+                rectangles.add(new Rectangle(0, 195, 850, 765));
                 rectangles.add(new Rectangle(245, 415, 285, 290));
             }
         }
@@ -274,9 +274,8 @@ public class GeminiProVisionWithImageInput
         int start = input.indexOf("{");
         int end = input.lastIndexOf("}");
         if (start >= 0 && end >= 0 && end > start) {
-            String substring = input.substring(start, end + 1);
 
-            return substring;
+            return input.substring(start, end + 1);
         }
         throw new IllegalArgumentException("No valid JSON object found in input: \n %s".formatted(input));
     }
