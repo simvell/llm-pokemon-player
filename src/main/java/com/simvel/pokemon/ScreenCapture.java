@@ -21,7 +21,21 @@ public class ScreenCapture
     {
         Robot robot = new Robot();
         BufferedImage screenCapture = robot.createScreenCapture(captureArea);
-        screenCapture = addGridLines(screenCapture, 85, 85, Color.RED);
+        if (captureArea.height < 100)
+        {
+            int targetWidth = 32;
+            int targetHeight = 32;
+            BufferedImage scaledImage48 = new BufferedImage(targetWidth, targetHeight, screenCapture.getType());
+            Graphics2D g2d48 = scaledImage48.createGraphics();
+            g2d48.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d48.drawImage(screenCapture, 0, 0, targetWidth, targetHeight, null);
+            g2d48.dispose();
+            screenCapture = scaledImage48;
+        }
+        else
+        {
+            screenCapture = addGridLines(screenCapture, 85, 85, Color.RED);
+        }
         try
         {
             saveCapture(screenCapture, name + ".png");

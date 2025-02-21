@@ -18,10 +18,6 @@ public class WorldModel {
         this.worldGrid = new HashMap<>();
     }
 
-    /**
-     * A dedicated object representing a point in the world.
-     * Contains a frequency map for full descriptions and additional properties.
-     */
     public static class Tile {
         private final Map<String, Integer> descriptionCounts;
         private Boolean walkable;

@@ -16,4 +16,7 @@ dependencies {
     implementation 'dev.langchain4j:langchain4j:1.0.0-beta1'
     implementation 'dev.langchain4j:langchain4j-open-ai:1.0.0-beta1'
     implementation 'dev.langchain4j:langchain4j-vertex-ai-gemini:1.0.0-beta1'
+    implementation 'org.bytedeco:javacv-platform:1.5.8'
+    implementation 'org.bytedeco:opencv-platform:4.5.5-1.5.8'
+    implementation 'org.bytedeco:openblas-platform:0.3.13-1.5.8'
 }
