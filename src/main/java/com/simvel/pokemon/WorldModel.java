@@ -1,19 +1,71 @@
 package com.simvel.pokemon;
 
+import com.simvel.pokemon.domain.VisionResponse2;
+
 import java.awt.Point;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import java.util.stream.Collectors;
+import java.util.*;
 
 public class WorldModel {
 
-    // Each key is a world coordinate (Point), and the value is a frequency map for full descriptions.
-    private final Map<Point, Map<String, Integer>> worldGrid;
+    // Each key is a world coordinate (Point), and the value is a Tile object.
+    private final Map<Point, Tile> worldGrid;
+    private String currentInstance = "init";
+    private int offsetX = -5;
+    private int offsetY = -5;
+    private String facing = "down";
 
     public WorldModel() {
         this.worldGrid = new HashMap<>();
+    }
+
+    /**
+     * A dedicated object representing a point in the world.
+     * Contains a frequency map for full descriptions and additional properties.
+     */
+    public static class Tile {
+        private final Map<String, Integer> descriptionCounts;
+        private Boolean walkable;
+        private Boolean interactable;
+        private Boolean portal;
+
+        public Tile() {
+            this.descriptionCounts = new HashMap<>();
+            this.walkable = null;
+            this.interactable = null;
+            this.portal = null;
+        }
+
+        public Map<String, Integer> getDescriptionCounts() {
+            return descriptionCounts;
+        }
+
+        /**
+         * Updates the frequency map with the provided description.
+         *
+         * @param description The full descriptive label.
+         */
+        public void updateDescription(String description) {
+            descriptionCounts.put(description, descriptionCounts.getOrDefault(description, 0) + 1);
+        }
+
+        /**
+         * Returns a string representation of the tile.
+         * In this case, it returns the most frequent description (or "Unknown" if none exists).
+         */
+        @Override
+        public String toString() {
+            if (descriptionCounts.isEmpty()) {
+                return "Unknown";
+            }
+            int max = Collections.max(descriptionCounts.values());
+            List<String> candidates = new ArrayList<>();
+            for (Map.Entry<String, Integer> entry : descriptionCounts.entrySet()) {
+                if (entry.getValue() == max) {
+                    candidates.add(entry.getKey());
+                }
+            }
+            return candidates.get(new Random().nextInt(candidates.size()));
+        }
     }
 
     /**
@@ -21,11 +73,69 @@ public class WorldModel {
      * The vision response grid is mapped into the world using the provided offset.
      * The full descriptive labels provided by the vision language model are stored.
      *
-     * @param offsetX  The x-coordinate offset (top-left of the grid in world coordinates).
-     * @param offsetY  The y-coordinate offset (top-left of the grid in world coordinates).
      * @param response The vision response containing a grid of full descriptive labels.
      */
-    public void updateWorld(int offsetX, int offsetY, VisionSuperposition.VisionResponse response) {
+    public void updateWorld(VisionResponse2 response, boolean sceneChange, String prevAction, boolean ported)
+    {
+        boolean moved = sceneChange && response.overworld();
+
+        int currentTileX = offsetX + 4;
+        int currentTileY = offsetY + 4;
+        int facingTileX = currentTileX;
+        int facingTileY = currentTileY;
+
+        System.out.println("Now at " + currentTileX + " " + currentTileY);
+
+        List<String> movement = List.of("up", "down", "left", "right");
+        boolean attemptedMove = movement.contains(prevAction);
+        if (attemptedMove)
+        {
+            this.facing = prevAction;
+        }
+
+        if (facing.equals("up"))
+        {
+            facingTileY--;
+            if (moved)
+            {
+                offsetY--;
+                facingTileY--;
+            }
+        }
+        if (facing.equals("down"))
+        {
+            facingTileY++;
+            if (moved)
+            {
+                offsetY++;
+                facingTileY++;
+            }
+        }
+        if (facing.equals("right"))
+        {
+            facingTileX++;
+            if (moved)
+            {
+                offsetX++;
+                facingTileX++;
+            }
+        }
+        if (facing.equals("left"))
+        {
+            facingTileX--;
+            if (moved)
+            {
+                offsetX--;
+                facingTileX--;
+            }
+        }
+
+        if (moved)
+        {
+            System.out.println("Moved " + facing + " now at " + currentTileX + " " + currentTileY);
+        }
+        System.out.println("Facing " + facingTileX + " " + facingTileY);
+
         List<List<String>> grid = response.grid();
         for (int row = 0; row < grid.size(); row++) {
             List<String> gridRow = grid.get(row);
@@ -35,91 +145,129 @@ public class WorldModel {
                 String label = gridRow.get(col);
                 String description = response.keys().get(label);
                 Point point = new Point(worldX, worldY);
-                worldGrid.computeIfAbsent(point, k -> new HashMap<>());
-                Map<String, Integer> counts = worldGrid.get(point);
-                counts.put(description, counts.getOrDefault(description, 0) + 1);
+                // Create a new Tile if one doesn't exist
+                Tile tile = worldGrid.computeIfAbsent(point, k -> new Tile());
+                tile.updateDescription(description);
             }
+        }
+
+        this.worldGrid.get(new Point(currentTileX, currentTileY)).walkable = true;
+
+        boolean stuck = response.overworld() && !sceneChange && attemptedMove;
+        System.out.println("Stuck " + stuck + " overworld " + response.overworld() + " scenechange " + sceneChange + " attemptedmove " + attemptedMove);
+        if (stuck)
+        {
+            this.worldGrid.get(new Point(facingTileX, facingTileY)).walkable = false;
+        }
+
+        if (ported)
+        {
+            // change offsets and instance
+            // Protocol to encode that
+            this.worldGrid.get(new Point(currentTileX, currentTileY)).portal = true;
+            this.currentInstance = currentInstance + currentTileX + "_" + currentTileY;
+            System.out.println("Ported " + ported);
+        }
+
+        boolean interacted = !response.overworld() && prevAction.equalsIgnoreCase("A");
+        if (interacted)
+        {
+            // tile in facing direction should be tagged as interactable
+            this.worldGrid.get(new Point(facingTileX, facingTileY)).interactable = true;
+            System.out.println("Interacted " + interacted);
         }
     }
 
-    /**
-     * Retrieves the most frequently observed full description at a given world coordinate.
-     * In case of ties, one is chosen at random.
-     *
-     * @param x The x-coordinate.
-     * @param y The y-coordinate.
-     * @return The full description with the highest count, or "Unknown" if no data exists.
-     */
     public String getMostFrequentDescriptionAt(int x, int y) {
-        Point point = new Point(x, y);
-        Map<String, Integer> counts = worldGrid.get(point);
-        if (counts == null || counts.isEmpty()) {
+        Map<String, Integer> aggregated = new HashMap<>();
+        Random random = new Random();
+
+        // Iterate over the 3x3 neighborhood centered at (x, y)
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                int nx = x + dx;
+                int ny = y + dy;
+                Point neighborPoint = new Point(nx, ny);
+                Tile tile = worldGrid.get(neighborPoint);
+                if (tile == null || tile.getDescriptionCounts().isEmpty()) continue;  // Ignore tiles with no data
+
+                // Add counts directly, without weighting
+                for (Map.Entry<String, Integer> entry : tile.getDescriptionCounts().entrySet()) {
+                    aggregated.put(entry.getKey(), aggregated.getOrDefault(entry.getKey(), 0) + entry.getValue());
+                }
+            }
+        }
+        if (aggregated.isEmpty()) {
             return "Unknown";
         }
-        int maxCount = counts.values().stream().max(Integer::compareTo).orElse(0);
-        List<String> maxCandidates = counts.entrySet().stream()
-            .filter(entry -> entry.getValue() == maxCount)
+        int maxCount = aggregated.values().stream().max(Integer::compareTo).orElse(0);
+        List<String> maxCandidates = aggregated.entrySet().stream()
+            .filter(e -> e.getValue() == maxCount)
             .map(Map.Entry::getKey)
-            .collect(Collectors.toList());
-        Random random = new Random();
+            .toList();
         return maxCandidates.get(random.nextInt(maxCandidates.size()));
     }
 
-    /**
-     * Queries the world model for the confidence of the most frequently observed description in a square region.
-     * For each coordinate, the confidence is calculated as:
-     *   confidence = (count of majority description) / (total counts at that coordinate)
-     * If there is no data, the confidence is 0.0.
-     *
-     * @param centerX The x-coordinate of the center.
-     * @param centerY The y-coordinate of the center.
-     * @param radius  The radius (in number of tiles) around the center to include.
-     * @return A Surroundings object wrapping the grid of confidence values.
-     */
     public Surroundings<Double> querySurroundingsConfidence(int centerX, int centerY, int radius) {
         Map<Point, Double> result = new HashMap<>();
+
         for (int y = centerY - radius; y <= centerY + radius; y++) {
             for (int x = centerX - radius; x <= centerX + radius; x++) {
-                Point point = new Point(x, y);
-                Map<String, Integer> counts = worldGrid.get(point);
-                double confidence;
-                if (counts == null || counts.isEmpty()) {
-                    confidence = 0.0;
-                } else {
-                    int totalCount = counts.values().stream().mapToInt(Integer::intValue).sum();
-                    int maxCount = counts.values().stream().max(Integer::compareTo).orElse(0);
+                Map<String, Integer> aggregated = new HashMap<>();
+                int totalCount = 0;
+
+                // Aggregate data from the 3x3 neighborhood of (x, y)
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int nx = x + dx;
+                        int ny = y + dy;
+                        Point neighborPoint = new Point(nx, ny);
+                        Tile tile = worldGrid.get(neighborPoint);
+                        if (tile == null || tile.getDescriptionCounts().isEmpty()) continue;
+
+                        // Add counts directly without weighting
+                        for (Map.Entry<String, Integer> entry : tile.getDescriptionCounts().entrySet()) {
+                            aggregated.put(entry.getKey(), aggregated.getOrDefault(entry.getKey(), 0) + entry.getValue());
+                            totalCount += entry.getValue();
+                        }
+                    }
+                }
+                double confidence = 0.0;
+                if (!aggregated.isEmpty() && totalCount > 0) {
+                    int maxCount = aggregated.values().stream().max(Integer::compareTo).orElse(0);
                     confidence = (double) maxCount / totalCount;
                 }
-                result.put(point, confidence);
+                result.put(new Point(x, y), confidence);
             }
         }
         return new Surroundings<>(centerX - radius, centerX + radius, centerY - radius, centerY + radius, result);
     }
 
-    /**
-     * Queries the world model for the most frequently observed full descriptions in a square region.
-     * The region is defined by a center coordinate and a radius.
-     *
-     * @param centerX The x-coordinate of the center.
-     * @param centerY The y-coordinate of the center.
-     * @param radius  The radius (in number of tiles) around the center to include.
-     * @return A Surroundings object wrapping the grid of most frequently observed descriptions.
-     */
-    public Surroundings<String> querySurroundings(int centerX, int centerY, int radius) {
+
+    public Surroundings<String> querySurroundings(int radius) {
+
         Map<Point, String> result = new HashMap<>();
-        for (int y = centerY - radius; y <= centerY + radius; y++) {
-            for (int x = centerX - radius; x <= centerX + radius; x++) {
+        for (int y = this.offsetY + 4 - radius; y <= this.offsetY + 4 + radius; y++) {
+            for (int x = this.offsetX + 4 - radius; x <= this.offsetX + 4 + radius; x++) {
                 result.put(new Point(x, y), getMostFrequentDescriptionAt(x, y));
             }
         }
+        return new Surroundings<>(this.offsetX + 4 - radius, this.offsetX + 4 + radius, this.offsetY + 4 - radius, this.offsetY + 4 + radius, result);
+    }
+
+    public Surroundings<Boolean> querySurroundingsWalkable(int centerX, int centerY, int radius) {
+        Map<Point, Boolean> result = new HashMap<>();
+        for (int y = centerY - radius; y <= centerY + radius; y++) {
+            for (int x = centerX - radius; x <= centerX + radius; x++) {
+                Point point = new Point(x, y);
+                Tile tile = worldGrid.get(point);
+                result.put(point, tile.walkable);
+            }
+        }
         return new Surroundings<>(centerX - radius, centerX + radius, centerY - radius, centerY + radius, result);
     }
 
-    /**
-     * A generic class to wrap the query results and provide a formatted grid output.
-     *
-     * @param <T> The type of value stored at each grid cell.
-     */
+
     public static class Surroundings<T> {
         private final int minX;
         private final int maxX;
@@ -164,3 +312,4 @@ public class WorldModel {
         }
     }
 }
+

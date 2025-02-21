@@ -2,6 +2,9 @@ package com.simvel.pokemon;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simvel.pokemon.domain.PromptType;
+import com.simvel.pokemon.domain.VisionResponse2;
+import com.simvel.pokemon.domain.VisionType;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -20,12 +23,11 @@ public class VisionSuperposition
     private static final String LOCATION = "us-central1";
     private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
-    public record VisionResponse(List<List<String>> grid, Map<String, String> keys) {}
 
     public static void main(String[] args) throws JsonProcessingException
     {
         delay(4_000);
-        PlayingAgent.VisionType visionType = PlayingAgent.VisionType.SINGLE;
+        VisionType visionType = VisionType.SINGLE;
 
         ChatLanguageModel model = VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
@@ -35,18 +37,23 @@ public class VisionSuperposition
             .build();
 
         WorldModel worldModel = new WorldModel();
+        String olfFullImg = null;
 
         while (true)
         {
             List<ImageContent> img = getImageContents(visionType);
+            boolean moved = false;
+            if (olfFullImg != null)
+            {
+                moved = ImageDiff.hasMoved(olfFullImg, img.get(0).image().base64Data());
+            }
+            olfFullImg = img.getFirst().image().base64Data();
 
             Optional<String> jsonResVision;
-            jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PlayingAgent.PromptType.SEE, visionType, List.of(), null, null));
+            jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PromptType.SEE, visionType, List.of(), null, worldModel));
             if (failed(jsonResVision)) continue;
-            VisionResponse visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse.class);
-            worldModel.updateWorld(-5, -5, visionResponse);
-            System.out.println(worldModel.querySurroundings(-1, -1, 4));
-            System.out.println(worldModel.querySurroundingsConfidence(-1, -1, 4));
+            VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
+            //worldModel.updateWorld(visionResponse, true, true, null, false);
 
             delay(1_000);
         }
@@ -94,7 +101,7 @@ public class VisionSuperposition
     }
 
     @NotNull
-    private static List<ImageContent> getImageContents(PlayingAgent.VisionType visionType)
+    private static List<ImageContent> getImageContents(VisionType visionType)
     {
         List<Rectangle> rectangles = new ArrayList<>();
         List<ImageContent> images = new ArrayList<>();

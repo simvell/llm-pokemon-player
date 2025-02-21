@@ -2,6 +2,7 @@ package com.simvel.pokemon;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simvel.pokemon.domain.*;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -16,8 +17,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.*;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public class PlayingAgent
@@ -33,56 +32,6 @@ public class PlayingAgent
     private static final String PROJECT_ID = "shining-sol-450516-g4";
     private static final Map<String, String> data = new HashMap<>();
     private static final List<ExecutionRound> executionRounds = new LinkedList<>();
-    public record ExecutionRound(int i, String policy, List<String> descriptions)
-    {
-        @Override
-        public String toString()
-        {
-            return """
-                Execution round %s
-                Policy: %s
-                Execution descriptions so far: %s
-                """.formatted(i, policy, IntStream.range(0, descriptions.size())
-                .mapToObj(i -> "Action " + (i + 1) + ": " + descriptions.get(i))
-                .collect(Collectors.joining("\n")));
-        }
-    }
-
-    private record PlannerResponse(PlannerKnowledge knowledge, PlannerPlan plan, String policy)
-    {
-    }
-    private record PlannerKnowledge(String gameState, String location, String learnings, String surprises, String history)
-    {
-    }
-    private record PlannerPlan(String longTerm, String mediumTerm, String shortTerm)
-    {
-    }
-    private record ExecutorResponse(String action, ExecutorDescription description)
-    {
-    }
-    public record VisionResponse(String grid, String keys, String dialogue)
-    {
-        @Override
-        public String toString()
-        {
-            return """
-                Grid: %s
-                Keys: %s
-                Dialogue: %s
-                """.formatted(grid, keys, dialogue);
-        }
-    }
-    private record ExecutorDescription(String reflection, String motivation)
-    {
-        @Override
-        public String toString()
-        {
-            return """
-                Reflection: %s
-                Motivation: %s
-                """.formatted(reflection, motivation);
-        }
-    }
 
     public static void main(String[] args) throws JsonProcessingException
     {
@@ -106,32 +55,32 @@ public class PlayingAgent
         {
             List<ImageContent> img = getImageContents(visionType);
 
-            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions.size() > 8;
+            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions().size() > 8;
 
             Optional<String> jsonResVision;
             Optional<String> jsonRes;
             if (planningRound)
             {
-                jsonRes = askModel(model, img, PromptBuilder.createPrompt(PromptType.PLAN, visionType, executionRounds, data, null));
+                jsonRes = askModel(model, img, PromptBuilder.createPrompt(PromptType.PLAN, visionType, executionRounds, data, new WorldModel()));
                 if (extracted(jsonRes)) continue;
                 PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes.get(), PlannerResponse.class);
 
-                data.put("knowledge", plannerResponse.knowledge.toString());
-                data.put("plan", plannerResponse.plan.toString());
+                data.put("knowledge", plannerResponse.knowledge().toString());
+                data.put("plan", plannerResponse.plan().toString());
                 int executionRoundNumber = executionRounds.isEmpty() ? 0 : executionRounds.getLast().i();
-                executionRounds.add(new ExecutionRound(executionRoundNumber + 1, plannerResponse.policy, new ArrayList<>()));
+                executionRounds.add(new ExecutionRound(executionRoundNumber + 1, plannerResponse.policy(), new ArrayList<>()));
             }
             else
             {
-                jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PromptType.SEE, visionType, executionRounds, null, null));
+                jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PromptType.SEE, visionType, executionRounds, null, new WorldModel()));
                 if (extracted(jsonResVision)) continue;
-                VisionResponse visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse.class);
+                VisionResponse1 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse1.class);
                 jsonRes = askModel(model, List.of(), PromptBuilder.createPrompt(PromptType.ACT, visionType, executionRounds, null, visionResponse));
                 if (extracted(jsonRes)) continue;
                 ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse.class);
 
-                performAction(executorResponse.action);
-                executionRounds.getLast().descriptions.add(executorResponse.description.toString() + "\n" +  visionResponse);
+                performAction(executorResponse.action());
+                executionRounds.getLast().descriptions().add(executorResponse.description().toString() + "\n" +  visionResponse);
             }
 
             delay(1_000);
@@ -178,16 +127,6 @@ public class PlayingAgent
         logToFile(txt.text(), jsonRes);
         System.out.println(jsonRes);
         return Optional.of(jsonRes);
-    }
-
-    public enum VisionType
-    {
-        SINGLE, MAGNIFIED
-    }
-
-    public enum PromptType
-    {
-        PLAN, SEE, ACT
     }
 
     @NotNull
