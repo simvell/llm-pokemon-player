@@ -27,7 +27,7 @@ public class VisionSuperposition
     public static void main(String[] args) throws JsonProcessingException
     {
         delay(4_000);
-        VisionType visionType = VisionType.SINGLE;
+        VisionType visionType = VisionType.GRID;
 
         ChatLanguageModel model = VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
@@ -42,13 +42,6 @@ public class VisionSuperposition
         while (true)
         {
             List<ImageContent> img = getImageContents(visionType);
-            boolean moved = false;
-            if (olfFullImg != null)
-            {
-                moved = ImageDiff.hasMoved(olfFullImg, img.get(0).image().base64Data());
-            }
-            olfFullImg = img.getFirst().image().base64Data();
-
             Optional<String> jsonResVision;
             jsonResVision = askModel(model, img, PromptBuilder.createPrompt(PromptType.SEE, visionType, List.of(), null, worldModel));
             if (failed(jsonResVision)) continue;
@@ -114,6 +107,16 @@ public class VisionSuperposition
                 rectangles.add(new Rectangle(0, 195, 850, 765));
                 rectangles.add(new Rectangle(245, 415, 285, 290));
             }
+            case GRID ->
+            {
+                for (int i = 0; i < 850; i += 85)
+                {
+                    for (int j = 195; j < 195 + 765; j += 85)
+                    {
+                        rectangles.add(new Rectangle(i, j, 85, 85));
+                    }
+                }
+            }
         }
 
         for (Rectangle rectangle : rectangles)
@@ -122,7 +125,7 @@ public class VisionSuperposition
             String base64Data;
             try
             {
-                base64Data = screenCapture.captureScreen("pic" + rectangle.getX());
+                base64Data = screenCapture.captureScreen("pic" + rectangle.getX() + "_" +  rectangle.getY());
             } catch (AWTException e)
             {
                 throw new RuntimeException(e);
