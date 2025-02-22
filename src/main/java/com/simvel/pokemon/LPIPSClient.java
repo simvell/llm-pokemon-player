@@ -1,102 +1,195 @@
 package com.simvel.pokemon;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simvel.pokemon.domain.WorldModel2;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Semaphore;
+import java.util.*;
+import java.util.concurrent.*;
 
 public class LPIPSClient {
-
-    // Maximum number of retries per request
     private static final int MAX_RETRIES = 3;
+    private static final Semaphore semaphore = new Semaphore(20);
+    private static final HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .build();
 
-    public static void main(String[] args) {
-        // Example lists of base64-encoded images.
-        // In a real scenario these strings would be complete base64-encoded image data.
-        List<String> base64List1 = new ArrayList<>();
-        List<String> base64List2 = new ArrayList<>();
+    // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
 
-        // Populate the lists with your base64 image strings
-        base64List1.add("iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAApgAAAKYB3X3/OAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAANCSURBVEiJtZZPbBtFFMZ/M7ubXdtdb1xSFyeilBapySVU8h8OoFaooFSqiihIVIpQBKci6KEg9Q6H9kovIHoCIVQJJCKE1ENFjnAgcaSGC6rEnxBwA04Tx43t2FnvDAfjkNibxgHxnWb2e/u992bee7tCa00YFsffekFY+nUzFtjW0LrvjRXrCDIAaPLlW0nHL0SsZtVoaF98mLrx3pdhOqLtYPHChahZcYYO7KvPFxvRl5XPp1sN3adWiD1ZAqD6XYK1b/dvE5IWryTt2udLFedwc1+9kLp+vbbpoDh+6TklxBeAi9TL0taeWpdmZzQDry0AcO+jQ12RyohqqoYoo8RDwJrU+qXkjWtfi8Xxt58BdQuwQs9qC/afLwCw8tnQbqYAPsgxE1S6F3EAIXux2oQFKm0ihMsOF71dHYx+f3NND68ghCu1YIoePPQN1pGRABkJ6Bus96CutRZMydTl+TvuiRW1m3n0eDl0vRPcEysqdXn+jsQPsrHMquGeXEaY4Yk4wxWcY5V/9scqOMOVUFthatyTy8QyqwZ+kDURKoMWxNKr2EeqVKcTNOajqKoBgOE28U4tdQl5p5bwCw7BWquaZSzAPlwjlithJtp3pTImSqQRrb2Z8PHGigD4RZuNX6JYj6wj7O4TFLbCO/Mn/m8R+h6rYSUb3ekokRY6f/YukArN979jcW+V/S8g0eT/N3VN3kTqWbQ428m9/8k0P/1aIhF36PccEl6EhOcAUCrXKZXXWS3XKd2vc/TRBG9O5ELC17MmWubD2nKhUKZa26Ba2+D3P+4/MNCFwg59oWVeYhkzgN/JDR8deKBoD7Y+ljEjGZ0sosXVTvbc6RHirr2reNy1OXd6pJsQ+gqjk8VWFYmHrwBzW/n+uMPFiRwHB2I7ih8ciHFxIkd/3Omk5tCDV1t+2nNu5sxxpDFNx+huNhVT3/zMDz8usXC3ddaHBj1GHj/As08fwTS7Kt1HBTmyN29vdwAw+/wbwLVOJ3uAD1wi/dUH7Qei66PfyuRj4Ik9is+hglfbkbfR3cnZm7chlUWLdwmprtCohX4HUtlOcQjLYCu+fzGJH2QRKvP3UNz8bWk1qMxjGTOMThZ3kvgLI5AzFfo379UAAAAASUVORK5CYII="); // truncated sample data
-        base64List1.add("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAADMElEQVR4nOzVwQnAIBQFQYXff81RUkQCOyDj1YOPnbXWPmeTRef+/3O/OyBjzh3CD95BfqICMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMO0TAAD//2Anhf4QtqobAAAAAElFTkSuQmCC"); // add as many as needed
-
-        base64List2.add("iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAApgAAAKYB3X3/OAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAANCSURBVEiJtZZPbBtFFMZ/M7ubXdtdb1xSFyeilBapySVU8h8OoFaooFSqiihIVIpQBKci6KEg9Q6H9kovIHoCIVQJJCKE1ENFjnAgcaSGC6rEnxBwA04Tx43t2FnvDAfjkNibxgHxnWb2e/u992bee7tCa00YFsffekFY+nUzFtjW0LrvjRXrCDIAaPLlW0nHL0SsZtVoaF98mLrx3pdhOqLtYPHChahZcYYO7KvPFxvRl5XPp1sN3adWiD1ZAqD6XYK1b/dvE5IWryTt2udLFedwc1+9kLp+vbbpoDh+6TklxBeAi9TL0taeWpdmZzQDry0AcO+jQ12RyohqqoYoo8RDwJrU+qXkjWtfi8Xxt58BdQuwQs9qC/afLwCw8tnQbqYAPsgxE1S6F3EAIXux2oQFKm0ihMsOF71dHYx+f3NND68ghCu1YIoePPQN1pGRABkJ6Bus96CutRZMydTl+TvuiRW1m3n0eDl0vRPcEysqdXn+jsQPsrHMquGeXEaY4Yk4wxWcY5V/9scqOMOVUFthatyTy8QyqwZ+kDURKoMWxNKr2EeqVKcTNOajqKoBgOE28U4tdQl5p5bwCw7BWquaZSzAPlwjlithJtp3pTImSqQRrb2Z8PHGigD4RZuNX6JYj6wj7O4TFLbCO/Mn/m8R+h6rYSUb3ekokRY6f/YukArN979jcW+V/S8g0eT/N3VN3kTqWbQ428m9/8k0P/1aIhF36PccEl6EhOcAUCrXKZXXWS3XKd2vc/TRBG9O5ELC17MmWubD2nKhUKZa26Ba2+D3P+4/MNCFwg59oWVeYhkzgN/JDR8deKBoD7Y+ljEjGZ0sosXVTvbc6RHirr2reNy1OXd6pJsQ+gqjk8VWFYmHrwBzW/n+uMPFiRwHB2I7ih8ciHFxIkd/3Omk5tCDV1t+2nNu5sxxpDFNx+huNhVT3/zMDz8usXC3ddaHBj1GHj/As08fwTS7Kt1HBTmyN29vdwAw+/wbwLVOJ3uAD1wi/dUH7Qei66PfyuRj4Ik9is+hglfbkbfR3cnZm7chlUWLdwmprtCohX4HUtlOcQjLYCu+fzGJH2QRKvP3UNz8bWk1qMxjGTOMThZ3kvgLI5AzFfo379UAAAAASUVORK5CYII="); // truncated sample data
-        base64List2.add("iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAApgAAAKYB3X3/OAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAANCSURBVEiJtZZPbBtFFMZ/M7ubXdtdb1xSFyeilBapySVU8h8OoFaooFSqiihIVIpQBKci6KEg9Q6H9kovIHoCIVQJJCKE1ENFjnAgcaSGC6rEnxBwA04Tx43t2FnvDAfjkNibxgHxnWb2e/u992bee7tCa00YFsffekFY+nUzFtjW0LrvjRXrCDIAaPLlW0nHL0SsZtVoaF98mLrx3pdhOqLtYPHChahZcYYO7KvPFxvRl5XPp1sN3adWiD1ZAqD6XYK1b/dvE5IWryTt2udLFedwc1+9kLp+vbbpoDh+6TklxBeAi9TL0taeWpdmZzQDry0AcO+jQ12RyohqqoYoo8RDwJrU+qXkjWtfi8Xxt58BdQuwQs9qC/afLwCw8tnQbqYAPsgxE1S6F3EAIXux2oQFKm0ihMsOF71dHYx+f3NND68ghCu1YIoePPQN1pGRABkJ6Bus96CutRZMydTl+TvuiRW1m3n0eDl0vRPcEysqdXn+jsQPsrHMquGeXEaY4Yk4wxWcY5V/9scqOMOVUFthatyTy8QyqwZ+kDURKoMWxNKr2EeqVKcTNOajqKoBgOE28U4tdQl5p5bwCw7BWquaZSzAPlwjlithJtp3pTImSqQRrb2Z8PHGigD4RZuNX6JYj6wj7O4TFLbCO/Mn/m8R+h6rYSUb3ekokRY6f/YukArN979jcW+V/S8g0eT/N3VN3kTqWbQ428m9/8k0P/1aIhF36PccEl6EhOcAUCrXKZXXWS3XKd2vc/TRBG9O5ELC17MmWubD2nKhUKZa26Ba2+D3P+4/MNCFwg59oWVeYhkzgN/JDR8deKBoD7Y+ljEjGZ0sosXVTvbc6RHirr2reNy1OXd6pJsQ+gqjk8VWFYmHrwBzW/n+uMPFiRwHB2I7ih8ciHFxIkd/3Omk5tCDV1t+2nNu5sxxpDFNx+huNhVT3/zMDz8usXC3ddaHBj1GHj/As08fwTS7Kt1HBTmyN29vdwAw+/wbwLVOJ3uAD1wi/dUH7Qei66PfyuRj4Ik9is+hglfbkbfR3cnZm7chlUWLdwmprtCohX4HUtlOcQjLYCu+fzGJH2QRKvP3UNz8bWk1qMxjGTOMThZ3kvgLI5AzFfo379UAAAAASUVORK5CYII="); // add as many as needed
-
-        sendRequests(base64List1, base64List2);
-    }
-
-    public static void sendRequests(List<String> base64List1, List<String> base64List2) {
+    public static List<WorldModel2.Tile> sendRequests(List<String> observedImages, List<WorldModel2.Tile> establishedTiles) {
         try {
-            // Create an HttpClient instance with a reasonable timeout
-            HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
-
-            String url = "http://localhost:8000/lpips";
-
-            // Total number of pairs = list1.size() * list2.size()
-            int totalRequests = base64List1.size() * base64List2.size();
-
-            // Create an executor for handling retries (adjust pool size as needed)
             ExecutorService executor = Executors.newFixedThreadPool(2);
+            // List to store tasks that include the images compared and the associated future.
+            List<ComparisonTask> tasks = new ArrayList<>();
 
-            // Create a semaphore to limit to 10 concurrent requests
-            Semaphore semaphore = new Semaphore(20);
-
-            List<CompletableFuture<HttpResponse<String>>> futures = new ArrayList<>();
-
-            // For each pair (image1, image2), build and send a request
-            for (String image1 : base64List1) {
-                for (String image2 : base64List2) {
+            // For each observed image, compare it with each already established tile.
+            for (String obsImage : observedImages) {
+                for (WorldModel2.Tile estTile : establishedTiles) {
+                    double ratio = Math.abs(((double) (obsImage.length() - estTile.getBase64Representation().length()) / obsImage.length()));
+                    if (ratio > 1.4)
+                    {
+                        // PNG complexity too different, probably not similar
+                        continue;
+                    }
                     String jsonPayload = String.format(
                         "{\"image1\": \"%s\", \"image2\": \"%s\"}",
-                        image1, image2
+                        obsImage, estTile.getBase64Representation()
                     );
 
                     HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
+                        .uri(URI.create("http://localhost:8000/lpips"))
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                         .build();
 
-                    // Acquire a permit before sending the request
                     semaphore.acquire();
 
                     CompletableFuture<HttpResponse<String>> future = sendWithRetry(client, request, 0, executor)
-                        .whenComplete((resp, ex) -> {
-                            // Release the semaphore permit after completion
-                            semaphore.release();
-                        });
-                    futures.add(future);
+                        .whenComplete((resp, ex) -> semaphore.release());
+
+                    // Save the task along with its input context.
+                    tasks.add(new ComparisonTask(obsImage, estTile, future));
                 }
             }
 
-            // Wait for all requests to complete
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            // Wait until all comparisons have completed.
+            CompletableFuture.allOf(tasks.stream()
+                .map(task -> task.future)
+                .toArray(CompletableFuture[]::new)).join();
 
-            // Print out the response for each request
-            for (CompletableFuture<HttpResponse<String>> future : futures)
-            {
-                HttpResponse<String> response = future.get();
-                LpipsResponse res = new ObjectMapper().readValue(response.body(), LpipsResponse.class);
-                System.out.println(res.lpips_distance());
+            // Map each observed image to its best matching established tile (if any)
+            Map<String, MatchResult> observedMatches = new HashMap<>();
+            for (ComparisonTask task : tasks) {
+                HttpResponse<String> response = task.future.get();
+                LpipsResponse lpipsRes = new ObjectMapper().readValue(response.body(), LpipsResponse.class);
+                double distance = lpipsRes.lpips_distance;
+                // If the distance is below the threshold, consider it a match.
+                if (distance < 0.2) {
+                    // For multiple matches, keep the one with the smallest distance.
+                    if (!observedMatches.containsKey(task.observedImage) || distance < observedMatches.get(task.observedImage).distance) {
+                        observedMatches.put(task.observedImage, new MatchResult(task.establishedTile, distance));
+                    }
+                }
+            }
+
+            // Determine which observed images did not match any established tile.
+            Set<String> unmatchedObserved = new HashSet<>(observedImages);
+            unmatchedObserved.removeAll(observedMatches.keySet());
+
+            // For each unmatched observed image, create a new tile candidate.
+            // We store these in a map that associates each candidate with all observed images that produced it.
+            Map<WorldModel2.Tile, Set<String>> newTileCandidates = new HashMap<>();
+            for (String obsImage : unmatchedObserved) {
+                // Assume the constructor builds a new tile from the observed image.
+                WorldModel2.Tile newTile = new WorldModel2.Tile(obsImage);
+                Set<String> assigned = new HashSet<>();
+                assigned.add(obsImage);
+                newTileCandidates.put(newTile, assigned);
+            }
+
+            // Cross-compare candidate new tiles with each other and merge duplicates.
+            List<WorldModel2.Tile> candidateTiles = new ArrayList<>(newTileCandidates.keySet());
+            for (int i = 0; i < candidateTiles.size(); i++) {
+                WorldModel2.Tile tileA = candidateTiles.get(i);
+                if (!newTileCandidates.containsKey(tileA)) continue; // already merged
+                for (int j = i + 1; j < candidateTiles.size(); j++) {
+                    WorldModel2.Tile tileB = candidateTiles.get(j);
+                    if (!newTileCandidates.containsKey(tileB)) continue;
+                    double dist = computeLpipsDistance(tileA, tileB);
+                    if (dist < 0.2) {
+                        // Merge: add all observed images from tileB into tileA's set.
+                        newTileCandidates.get(tileA).addAll(newTileCandidates.get(tileB));
+                        // Remove tileB from the candidate set.
+                        newTileCandidates.remove(tileB);
+                    }
+                }
+            }
+
+            // Update the mapping for all observed images that ended up as new tiles.
+            for (Map.Entry<WorldModel2.Tile, Set<String>> entry : newTileCandidates.entrySet()) {
+                WorldModel2.Tile canonicalTile = entry.getKey();
+                for (String obsImage : entry.getValue()) {
+                    observedMatches.put(obsImage, new MatchResult(canonicalTile, 0.0));
+                }
+            }
+
+            // Add the unique new tiles to your establishedTiles list.
+            /*for (WorldModel2.Tile newTile : newTileCandidates.keySet()) {
+                if (!establishedTiles.contains(newTile)) {
+                    establishedTiles.add(newTile);
+                }
+            }*/
+
+            // Prepare the final list mapping observed images in their original order to their resulting tile.
+            List<WorldModel2.Tile> finalMappingList = new ArrayList<>();
+            for (String obsImage : observedImages) {
+                MatchResult match = observedMatches.get(obsImage);
+                if (match != null) {
+                    finalMappingList.add(match.tile);
+                } else {
+                    // Fallback in case no mapping exists (this case shouldn't occur based on the logic).
+                    finalMappingList.add(null);
+                }
             }
 
             executor.shutdown();
+            return finalMappingList;
         } catch (Exception e) {
             e.printStackTrace();
+            return Collections.emptyList();
         }
     }
+
+    // Helper class to capture the context of a comparison.
+    private static class ComparisonTask {
+        String observedImage;
+        WorldModel2.Tile establishedTile;
+        CompletableFuture<HttpResponse<String>> future;
+
+        public ComparisonTask(String observedImage, WorldModel2.Tile establishedTile, CompletableFuture<HttpResponse<String>> future) {
+            this.observedImage = observedImage;
+            this.establishedTile = establishedTile;
+            this.future = future;
+        }
+    }
+
+    // Helper class to record the best match for an observed image.
+    private static class MatchResult {
+        WorldModel2.Tile tile;
+        double distance;
+
+        public MatchResult(WorldModel2.Tile tile, double distance) {
+            this.tile = tile;
+            this.distance = distance;
+        }
+    }
+
+    // Synchronous helper to compute LPIPS distance between two tiles.
+    // This uses the same lpips service, but in a blocking call.
+    private static double computeLpipsDistance(WorldModel2.Tile tile1, WorldModel2.Tile tile2) {
+        try {
+            String jsonPayload = String.format(
+                "{\"image1\": \"%s\", \"image2\": \"%s\"}",
+                tile1.getBase64Representation(), tile2.getBase64Representation()
+            );
+            HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:8000/lpips"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            LpipsResponse res = new ObjectMapper().readValue(response.body(), LpipsResponse.class);
+            return res.lpips_distance;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Double.MAX_VALUE;
+        }
+    }
+
 
     private record LpipsResponse(double lpips_distance)
     {

@@ -26,8 +26,8 @@ public class GridMatcher {
 
         // Define the "center" of the observed grid.
         // (Here, using integer division: for 10 rows and 9 cols, center = (10/2, 9/2) = (5, 4)).
-        int centerRow = observedRows / 2;
-        int centerCol = observedCols / 2;
+        int centerRow = 4;
+        int centerCol = 4;
 
         // Total number of cells in the observed grid (assuming all are non-null labels).
         int totalCells = observedRows * observedCols;
@@ -73,13 +73,5 @@ public class GridMatcher {
             return null;
         }
         return bestCandidate;
-    }
-    
-    // Example usage (for demonstration purposes)
-    public static void main(String[] args) {
-        // You would build your canonicalGrid (Map<Point, String>) and observedGrid (List<List<String>>)
-        // then call:
-        // Point center = findObservedCenter(canonicalGrid, observedGrid);
-        // System.out.println("Center found at: " + center);
     }
 }

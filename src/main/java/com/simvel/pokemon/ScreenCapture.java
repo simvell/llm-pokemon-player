@@ -17,10 +17,11 @@ public class ScreenCapture
         this.captureArea = captureArea;
     }
 
-    public String captureScreen(String name) throws AWTException
+    public String captureScreen(String name, int unit) throws AWTException
     {
         Robot robot = new Robot();
         BufferedImage screenCapture = robot.createScreenCapture(captureArea);
+
         if (captureArea.height < 100)
         {
             int targetWidth = 32;
@@ -34,7 +35,7 @@ public class ScreenCapture
         }
         else
         {
-            screenCapture = addGridLines(screenCapture, 85, 85, Color.RED);
+            screenCapture = addGridLines(screenCapture, unit, unit, Color.RED);
         }
         try
         {

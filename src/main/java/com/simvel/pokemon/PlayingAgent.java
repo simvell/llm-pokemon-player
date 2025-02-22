@@ -151,7 +151,7 @@ public class PlayingAgent
             String base64Data;
             try
             {
-                base64Data = screenCapture.captureScreen("pic" + rectangle.getX());
+                base64Data = screenCapture.captureScreen("pic" + rectangle.getX(), 85);
             } catch (AWTException e)
             {
                 throw new RuntimeException(e);

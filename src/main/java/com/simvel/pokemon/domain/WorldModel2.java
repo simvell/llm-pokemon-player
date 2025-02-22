@@ -2,10 +2,12 @@ package com.simvel.pokemon.domain;
 
 import com.simvel.pokemon.GridMatcher;
 import com.simvel.pokemon.ImageSimilarity;
+import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
 import java.util.List;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class WorldModel2
 {
@@ -18,8 +20,13 @@ public class WorldModel2
     private String facing = "down";
 
     public WorldModel2() {
-        this.tiles = new HashMap<>();
+        this.tiles = new ConcurrentHashMap<>();
         this.worldGrid = new HashMap<>();
+    }
+
+    public Map<String, Tile> getTiles()
+    {
+        return tiles;
     }
 
     public String findAssociatedTile(String base64Img)
@@ -34,7 +41,6 @@ public class WorldModel2
             .map(Map.Entry::getKey)
             .map(Map.Entry::getKey)
             .orElse(base64Img);
-
     }
 
     public static class Tile {
@@ -47,7 +53,7 @@ public class WorldModel2
         private Boolean portal;
 
         public Tile(String base64Representation) {
-            this.id = UUID.randomUUID().toString();;
+            this.id = UUID.randomUUID().toString().split("-")[0];;
             this.base64Representation = base64Representation;
             this.descriptionCounts = new HashMap<>();
             this.walkable = null;
@@ -58,6 +64,16 @@ public class WorldModel2
 
         public Map<String, Integer> getDescriptionCounts() {
             return descriptionCounts;
+        }
+
+        public String getBase64Representation()
+        {
+            return base64Representation;
+        }
+
+        public String getId()
+        {
+            return id;
         }
 
         /**
@@ -94,34 +110,20 @@ public class WorldModel2
         }
     }
 
-    /**
-     * Updates the world model using a vision response.
-     * The vision response grid is mapped into the world using the provided offset.
-     * The full descriptive labels provided by the vision language model are stored.
-     *
-     * @param response     The vision response containing a grid of full descriptive labels.
-     * @param observedGrid
-     */
-    public List<List<String>> updateWorld(String prevAction, VisionResponse2 response, List<List<String>> observedGrid)
+    public List<List<String>> updateWorld(String prevAction, VisionResponse2 response, List<WorldModel2.Tile> observedTiles)
     {
-        List<List<String>> suggestedGrid = response.grid();
-
-        Point observedCenter = GridMatcher.findObservedCenter(this.worldGrid, observedGrid);
+        Point observedCenter = GridMatcher.findObservedCenter(this.worldGrid, tokenIdGrid(observedTiles));
 
         Point moveVector;
         boolean newArea = observedCenter == null;
         if (newArea)
         {
             observedCenter = new Point(0, 0);
-            moveVector = new Point(0, 0);
             // Invent new area
         }
         moveVector = new Point(observedCenter.x - currentPosition.x, observedCenter.y - currentPosition.y);
 
-        List<String> movement = List.of("up", "down", "left", "right");
-        boolean attemptedMove = movement.contains(prevAction);
-
-        this.currentPosition.move(moveVector.x, moveVector.y);
+        this.currentPosition = observedCenter;
 
         if (moveVector.getX() != 0 && moveVector.getY() != 0)
         {
@@ -129,48 +131,30 @@ public class WorldModel2
         }
         System.out.println("Now at " + observedCenter);
 
-        // Go through each tile in observed grid and add to tiles/worldGrid if needed. Then update descriptions
-        for (int row = 0; row < 9; row++) {
-            List<String> gridRow = observedGrid.get(row);
-            for (int col = 0; col < 10; col++) {
-                String idOrBase64img = gridRow.get(col);
-                Point point = new Point(col - 4 + currentPosition.x, row - 4 + currentPosition.y);
+        List<List<Tile>> observedGrid = tokenGrid(observedTiles);
 
-                boolean isImage = idOrBase64img.length() > 100;
-                if (isImage)
+        // Go through each tile in observed grid and update descriptions
+        for (int i = 0; i < 9; i++) {
+            List<Tile> gridRow = observedGrid.get(i);
+            for (int j = 0; j < 10; j++) {
+                Tile tile = gridRow.get(j);
+                String description = response.keys().get(tile.getId());
+                if (!tiles.containsKey(tile.getId()))
                 {
-                    String finalIdOrBase64img = idOrBase64img;
-                    Optional<Tile> tile = tiles.values().stream()
-                        .filter(t -> t.base64Representation.equals(finalIdOrBase64img))
-                        .findFirst();
-
-                    if (tile.isEmpty())
-                    {
-                        // New image, add to tiles
-                        Tile newTile = new Tile(idOrBase64img);
-                        tiles.put(newTile.id, newTile);
-                        idOrBase64img = newTile.id;
-                    }
-                    else
-                    {
-                        // New image but was added this iteration
-                        idOrBase64img = tile.get().id;
-                    }
+                    tiles.put(tile.getId(), tile);
                 }
-                worldGrid.putIfAbsent(point, idOrBase64img);
-                String description = response.keys().get(suggestedGrid.get(row).get(col));
-                Tile tile = tiles.get(idOrBase64img);
+                this.worldGrid.putIfAbsent(new Point(j - 4, i - 4), tile.getId());
                 tile.updateDescription(description);
             }
         }
 
-        List<List<String>> currentView = new ArrayList<>();
+        List<List<String>> currentViewDescriptions = new ArrayList<>();
         for (int i = 0; i < 9; i++)
         {
-            currentView.add(new ArrayList<>());
+            currentViewDescriptions.add(new ArrayList<>());
             for (int j = 0; j < 10; j++)
             {
-                String id = observedGrid.get(i).get(j);
+                String id = observedGrid.get(i).get(j).getId();
                 boolean exists = tiles.containsKey(id);
                 if (!exists)
                 {
@@ -180,10 +164,44 @@ public class WorldModel2
                         .findFirst().get().id;
                 }
                 Tile tile = this.tiles.get(id);
-                currentView.getLast().add(tile.getMostCommonDescription());
+                currentViewDescriptions.getLast().add(tile.getMostCommonDescription());
             }
         }
-        return currentView;
+        return currentViewDescriptions;
+    }
+
+    @NotNull
+    public static List<List<String>> tokenIdGrid(List<Tile> observedTiles)
+    {
+        List<List<String>> observedGrid = new ArrayList<>();
+        int row;
+        for (int i = 0; i < 90; i++)
+        {
+            if (i < 9)
+            {
+                observedGrid.add(new ArrayList<>());
+            }
+            row = i % 9;
+            observedGrid.get(row).add(observedTiles.get(i).getId());
+        }
+        return observedGrid;
+    }
+
+    @NotNull
+    public static List<List<Tile>> tokenGrid(List<Tile> observedTiles)
+    {
+        List<List<Tile>> observedGrid = new ArrayList<>();
+        int row;
+        for (int i = 0; i < 90; i++)
+        {
+            if (i < 9)
+            {
+                observedGrid.add(new ArrayList<>());
+            }
+            row = i % 9;
+            observedGrid.get(row).add(observedTiles.get(i));
+        }
+        return observedGrid;
     }
 
     public Surroundings<Double> querySurroundingsConfidence(int radius) {
@@ -226,9 +244,10 @@ public class WorldModel2
     public Surroundings<String> querySurroundings(int radius) {
 
         Map<Point, String> result = new HashMap<>();
-        for (int y = this.currentPosition.y - radius; y <= this.currentPosition.y + radius; y++) {
-            for (int x = this.currentPosition.x - radius; x <= this.currentPosition.x + radius; x++) {
-                Tile tile = this.tiles.get(this.worldGrid.get(new Point(x, y)));
+        for (int x = this.currentPosition.x - radius; x <= this.currentPosition.x + radius; x++) {
+            for (int y = this.currentPosition.y - radius; y <= this.currentPosition.y + radius; y++) {
+                String o = this.worldGrid.get(new Point(x, y));
+                Tile tile = this.tiles.get(o);
                 result.put(new Point(x, y), tile.getMostCommonDescription());
             }
         }

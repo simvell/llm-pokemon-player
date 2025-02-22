@@ -4,6 +4,10 @@ import com.simvel.pokemon.domain.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+
+import static com.simvel.pokemon.domain.WorldModel2.tokenGrid;
+import static com.simvel.pokemon.domain.WorldModel2.tokenIdGrid;
 
 public class PromptBuilder
 {
@@ -234,7 +238,7 @@ public class PromptBuilder
         };
     }
 
-    public static String createPrompt(PromptType promptType, VisionType visionType, List<ExecutionRound> executionRounds, Map<String, String> data, WorldModel2 worldModel)
+    public static String createPrompt(PromptType promptType, VisionType visionType, List<ExecutionRound> executionRounds, Map<String, String> data, WorldModel2 worldModel, List<WorldModel2.Tile> observedGrid)
     {
         String imageContextDescription = getImageContextDescription(visionType);
 
@@ -286,42 +290,34 @@ public class PromptBuilder
                 imageContextDescription
             );
             case SEE -> """
-            You are trying to beat Pokémon Blue. You are currently in vision mode so your job is just to create a reduced representation of what you see, which is then used by the plan and act modes
+            You are trying to beat Pokémon Blue. You are currently in vision mode so your job is just to make the world view more accurate, which is then used by the plan and act modes
             
-            If the entire world is the overworld (no dialogue, menu, or battle is present), describe the view holistically. Then, make an elaborate description of each of the 10x9 grid tiles, outlined by the red lines. Finally, output a list of lists grid of symbolic labels and keys corresponding to these symbols
+            If the entire world is the overworld (no dialogue, menu, or battle is present), describe the view holistically. Then, make an elaborate description of each of the 10x9 grid tiles, outlined by the red lines.
+            The overworld structure has already been tokenized by grouping similar tiles. The tokenized can only see superficial similarity and has no idea what the tiles represent in the game. The grid of the tokens of the current game view is supplied below. This grid determines the structure of the view, so your job is to use the image supplied structured token grid to describe the tokens through their keys
             
-            Example with the exact json format to follow (do not invent new fields):
+            Example response with the exact json format to follow (do not invent new fields):
             {
-                "grid": [
-                    ["G", "G", "G", "G", "G", "G", "G", "G", "G", "G"],
-                    ["B", "B", "G", "G", "G", "G", "B", "B", "B", "B"],
-                    ["B", "B", "G", "G", "G", "G", "B", "B", "B", "B"],
-                    ["B", "B", "G", "G", "G", "S", "B", "D", "B", "B"],
-                    ["G", "G", "G", "G", "P", "G", "G", "G", "G", "G"],
-                    ["G", "G", "G", "G", "G", "G", "G", "G", "G", "G"],
-                    ["G", "N", "G", "G", "B", "B", "B", "B", "B", "B"],
-                    ["F", "S", "G", "G", "G", "B", "B", "B", "B", "B"],
-                    ["G", "G", "G", "G", "G", "B", "B", "B", "B", "B"]
-                ],
                 "keys": {
-                    "P": "Player",
-                    "B": "House",
-                    "D": "Door",
-                    "G": "Grass",
-                    "S": "Sign,
-                    "N": "NPC,
-                    "F": "Fence"
+                    "a8ea61f9": "Player",
+                    "494ec3f7": "House",
+                    "5b3cbb1b": "Door",
+                    "8f872d06": "Grass",
+                    "e19b3501": "Sign,
+                    "b12b4dd6": "NPC,
+                    "43a0cb98": "Fence"
                 }
                 "overworld": true
             }
             
             "overworld" should ONLY be set to true if no dialogue, no menu, no battle scenery or anything is present. You should be certain that the character is free to move
-            
-            Note that the player is always on row 5 column 5.
+            Note that the token on row 5 column 5 should always be the player character
             
             Available resources, for context:
-            1. %s
-            """.formatted(imageContextDescription);
+            1. The input image
+            2. The grid structure:
+            %s
+            3. Already established tokens: None
+            """.formatted(tokenIdGrid(observedGrid).stream().map(innerList -> String.join(" ", innerList)).collect(Collectors.joining("\n")));
             case ACT -> """
             You are trying to beat Pokémon Blue. You are currently in execution mode so your job is just to follow the current policy produced by the planner mode.
             

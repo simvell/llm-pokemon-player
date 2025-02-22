@@ -34,8 +34,6 @@ public class PlayingAgent3
 
     public static void main(String[] args) throws JsonProcessingException
     {
-        delay(4_000);
-
         ChatLanguageModel model = VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
             .location(LOCATION)
@@ -48,15 +46,27 @@ public class PlayingAgent3
 
         while (true)
         {
+            delay(4_000);
             List<ImageContent> img = getImageContents(VisionType.GRID);
+            System.out.println("Screenshot taken");
 
             boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions().size() > 8;
+            List<String> observedImages = img.subList(1, img.size()).stream().map(imageContent -> imageContent.image().base64Data()).toList();
+            List<WorldModel2.Tile> observedGrid = LPIPSClient.sendRequests(observedImages, worldModel.getTiles().values().stream().toList());
 
-            Optional<String> jsonResVision;
+            Optional<String> jsonResVision = askModel(model, img.subList(0,1), PromptBuilder.createPrompt(PromptType.SEE, VisionType.SINGLE, executionRounds, null, null, observedGrid));
+            if (extracted(jsonResVision)) continue;
+            VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
+            List<List<String>> currentView = worldModel.updateWorld(oldAction, visionResponse, observedGrid);
+            System.out.println(worldModel.querySurroundings(4));
+            System.out.println(currentView);
+            //System.out.println(worldModel.querySurroundingsConfidence(4));
+            //System.out.println(worldModel.querySurroundingsWalkable(4));
+
             Optional<String> jsonRes;
             if (planningRound)
             {
-                jsonRes = askModel(model, img.subList(0, 1), PromptBuilder.createPrompt(PromptType.PLAN, VisionType.SINGLE, executionRounds, data, worldModel));
+                jsonRes = askModel(model, img.subList(0, 1), PromptBuilder.createPrompt(PromptType.PLAN, VisionType.SINGLE, executionRounds, data, worldModel, null));
                 if (extracted(jsonRes)) continue;
                 PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes.get(), PlannerResponse.class);
 
@@ -67,27 +77,8 @@ public class PlayingAgent3
             }
             else
             {
-                // See
-                jsonResVision = askModel(model, img.subList(0,1), PromptBuilder.createPrompt(PromptType.SEE, VisionType.SINGLE, executionRounds, null, worldModel));
-                if (extracted(jsonResVision)) continue;
-                VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
-
-                // Problem is that tiles may sometimes be overlaid by characters. So we need to world model to consider movable tiles, who belong to a region rather than coordinate?
-                // We have one grid of known label patterns and one of current label patterns. Our job is to figure out our offset in the canon grid, and figure out our movement from that. Or, if ported, we set movement as ported
-                // I guess we should keep feeding the observations into the world model, which makes our observations more intelligent, but acting should mainly be based on observation
-
-                List<List<String>> observedGrid = getObservedGrid(img.subList(1, img.size()), worldModel);
-
-                List<List<String>> currentView = worldModel.updateWorld(oldAction, visionResponse, observedGrid);
-
-                // Log world model
-                System.out.println(worldModel.querySurroundings(4));
-                System.out.println(currentView);
-                //System.out.println(worldModel.querySurroundingsConfidence(4));
-                //System.out.println(worldModel.querySurroundingsWalkable(4));
-
                 // Act based on world model and policy
-                jsonRes = askModel(model, List.of(), PromptBuilder.createPrompt(PromptType.ACT, VisionType.SINGLE, executionRounds, null, worldModel));
+                jsonRes = askModel(model, List.of(), PromptBuilder.createPrompt(PromptType.ACT, VisionType.SINGLE, executionRounds, null, worldModel, observedGrid));
                 if (extracted(jsonRes)) continue;
                 ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse.class);
 
@@ -99,95 +90,6 @@ public class PlayingAgent3
 
             delay(1_000);
         }
-    }
-
-    @NotNull
-    private static List<List<String>> getObservedGrid(List<ImageContent> img, WorldModel2 worldModel)
-    {
-        // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
-        List<List<String>> observedGrid = new ArrayList<>();
-        List<String> newTiles = new ArrayList<>();
-        int row;
-        for (int i = 0; i < 90; i++)
-        {
-            if (i < 9)
-            {
-                observedGrid.add(new ArrayList<>());
-            }
-            row = i % 9;
-            String base64Img = img.get(i).image().base64Data();
-            String associatedTile = worldModel.findAssociatedTile(base64Img);
-            if (associatedTile.length() > 100)
-            {
-                double topSimilarity = 0;
-                String associatedNewTile = base64Img;
-                for (String newTile : newTiles)
-                {
-                    double similarity = ImageSimilarity.similarityBase64(base64Img, newTile);
-                    if (similarity > topSimilarity)
-                    {
-                        topSimilarity = similarity;
-                        associatedNewTile = newTile;
-                    }
-                }
-                if (topSimilarity >= 0.95)
-                {
-                    associatedTile = associatedNewTile;
-                }
-                else
-                {
-                    newTiles.add(associatedTile);
-                }
-            }
-            observedGrid.get(row).add(associatedTile);
-        }
-        System.out.println("New tiles: " + newTiles.size());
-        return observedGrid;
-    }
-
-    @NotNull
-    private static List<List<String>> getObservedGrid2(List<ImageContent> img, WorldModel2 worldModel)
-    {
-        // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
-        List<List<String>> observedGrid = new ArrayList<>();
-        List<String> newTiles = new ArrayList<>();
-        int row;
-        for (int i = 0; i < 90; i++)
-        {
-            if (i < 9)
-            {
-                observedGrid.add(new ArrayList<>());
-            }
-            row = i % 9;
-            String base64Img = img.get(i).image().base64Data();
-            String associatedTile = worldModel.findAssociatedTile(base64Img);
-            if (associatedTile.length() > 100)
-            {
-                double topSimilarity = 0;
-                String associatedNewTile = base64Img;
-                for (String newTile : newTiles)
-                {
-                    //double similarity = LPIPSClient.sendRequests(base64Img, newTile);
-                    double similarity = 0.0;
-                    if (similarity > topSimilarity)
-                    {
-                        topSimilarity = similarity;
-                        associatedNewTile = newTile;
-                    }
-                }
-                if (topSimilarity >= 0.95)
-                {
-                    associatedTile = associatedNewTile;
-                }
-                else
-                {
-                    newTiles.add(associatedTile);
-                }
-            }
-            observedGrid.get(row).add(associatedTile);
-        }
-        System.out.println("New tiles: " + newTiles.size());
-        return observedGrid;
     }
 
     private static boolean extracted(Optional<String> jsonRes)
@@ -237,8 +139,10 @@ public class PlayingAgent3
     {
         List<Rectangle> rectangles = new ArrayList<>();
         List<ImageContent> images = new ArrayList<>();
+        int unit = 96;
+        int yOffset = 160;
 
-        Rectangle fullRectangle = new Rectangle(0, 195, 850, 765);
+        Rectangle fullRectangle = new Rectangle(0, yOffset, unit * 10, unit * 9);
         switch (visionType)
         {
             case SINGLE ->
@@ -253,11 +157,11 @@ public class PlayingAgent3
             case GRID ->
             {
                 rectangles.add(fullRectangle);
-                for (int i = 0; i < 850; i += 85)
+                for (int i = 0; i < unit * 10; i += unit)
                 {
-                    for (int j = 195; j < 195 + 765; j += 85)
+                    for (int j = yOffset; j < yOffset + unit * 9; j += unit)
                     {
-                        rectangles.add(new Rectangle(i, j, 85, 85));
+                        rectangles.add(new Rectangle(i, j, unit - 1, unit - 1));
                     }
                 }
             }
@@ -269,7 +173,8 @@ public class PlayingAgent3
             String base64Data;
             try
             {
-                base64Data = screenCapture.captureScreen("pic" + (int) rectangle.getX() + "_" + (int) rectangle.getY());
+                String name = "pic" + (int) rectangle.getX() + "_" + (int) rectangle.getY() + "_" + rectangle.height;
+                base64Data = screenCapture.captureScreen(name, unit);
             } catch (AWTException e)
             {
                 throw new RuntimeException(e);

@@ -125,7 +125,7 @@ public class VisionSuperposition
             String base64Data;
             try
             {
-                base64Data = screenCapture.captureScreen("pic" + rectangle.getX() + "_" +  rectangle.getY());
+                base64Data = screenCapture.captureScreen("pic" + rectangle.getX() + "_" +  rectangle.getY(), 85);
             } catch (AWTException e)
             {
                 throw new RuntimeException(e);
