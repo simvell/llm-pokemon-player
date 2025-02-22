@@ -110,7 +110,7 @@ public class WorldModel2
         }
     }
 
-    public List<List<String>> updateWorld(String prevAction, VisionResponse2 response, List<WorldModel2.Tile> observedTiles)
+    public void updateWorld(String prevAction, VisionResponse2 response, List<Tile> observedTiles)
     {
         Point observedCenter = GridMatcher.findObservedCenter(this.worldGrid, tokenIdGrid(observedTiles));
 
@@ -143,12 +143,15 @@ public class WorldModel2
                 {
                     tiles.put(tile.getId(), tile);
                 }
-                this.worldGrid.putIfAbsent(new Point(j - 4, i - 4), tile.getId());
+                // TODO might be an idea to use compute here to use bieffects if something has changed
+                this.worldGrid.put(new Point(j - 4, i - 4), tile.getId());
                 tile.updateDescription(description);
             }
         }
 
-        List<List<String>> currentViewDescriptions = new ArrayList<>();
+        System.out.println("");
+        // Is there a difference between world grid and current view? Since we
+        /*List<List<String>> currentViewDescriptions = new ArrayList<>();
         for (int i = 0; i < 9; i++)
         {
             currentViewDescriptions.add(new ArrayList<>());
@@ -167,7 +170,8 @@ public class WorldModel2
                 currentViewDescriptions.getLast().add(tile.getMostCommonDescription());
             }
         }
-        return currentViewDescriptions;
+
+        return currentViewDescriptions;*/
     }
 
     @NotNull
@@ -240,6 +244,18 @@ public class WorldModel2
         return new Surroundings<>(this.currentPosition.x - radius, this.currentPosition.x + radius, this.currentPosition.y - radius, this.currentPosition.y + radius, result);
     }
 
+    public Surroundings<Tile> querySurroundingTiles(int radius) {
+
+        Map<Point, Tile> result = new HashMap<>();
+        for (int x = this.currentPosition.x - radius; x <= this.currentPosition.x + radius; x++) {
+            for (int y = this.currentPosition.y - radius; y <= this.currentPosition.y + radius; y++) {
+                String o = this.worldGrid.get(new Point(x, y));
+                Tile tile = this.tiles.get(o);
+                result.put(new Point(x, y), tile);
+            }
+        }
+        return new Surroundings<>(this.currentPosition.x - radius, this.currentPosition.x + radius, this.currentPosition.y - radius, this.currentPosition.y + radius, result);
+    }
 
     public Surroundings<String> querySurroundings(int radius) {
 
@@ -286,13 +302,27 @@ public class WorldModel2
         @Override
         public String toString() {
             StringBuilder sb = new StringBuilder();
-            for (int y = minY; y <= maxY; y++) {
-                for (int x = minX; x <= maxX; x++) {
-                    Point point = new Point(x, y);
-                    T value = grid.get(point);
-                    sb.append(value).append(" ");
+            if (!grid.isEmpty() && grid.values().iterator().next() instanceof Tile)
+            {
+                for (int y = minY; y <= maxY; y++) {
+                    for (int x = minX; x <= maxX; x++) {
+                        Point point = new Point(x, y);
+                        Tile value = (Tile) grid.get(point);
+                        sb.append(value.getMostCommonDescription()).append(" | ");
+                    }
+                    sb.append("\n------------------------------\n");
                 }
-                sb.append("\n");
+            }
+            else
+            {
+                for (int y = minY; y <= maxY; y++) {
+                    for (int x = minX; x <= maxX; x++) {
+                        Point point = new Point(x, y);
+                        T value = grid.get(point);
+                        sb.append(value).append(" ");
+                    }
+                    sb.append("\n");
+                }
             }
             // If the grid holds Double values, compute and append the average confidence (excluding zeros)
             if (!grid.isEmpty() && grid.values().iterator().next() instanceof Double) {

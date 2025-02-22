@@ -340,7 +340,7 @@ public class PromptBuilder
             2. World model: \n%s
             """.formatted(
                 executionRounds.isEmpty() ? "empty" : executionRounds.getLast(),
-                worldModel
+                tokenGrid(observedGrid).stream().map(innerList -> innerList.stream().map(WorldModel2.Tile::toString).collect(Collectors.joining(" "))).collect(Collectors.joining("\n"))
             );
         };
     }

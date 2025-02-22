@@ -57,9 +57,9 @@ public class PlayingAgent3
             Optional<String> jsonResVision = askModel(model, img.subList(0,1), PromptBuilder.createPrompt(PromptType.SEE, VisionType.SINGLE, executionRounds, null, null, observedGrid));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
-            List<List<String>> currentView = worldModel.updateWorld(oldAction, visionResponse, observedGrid);
+            worldModel.updateWorld(oldAction, visionResponse, observedGrid);
             System.out.println(worldModel.querySurroundings(4));
-            System.out.println(currentView);
+            System.out.println(worldModel.querySurroundingTiles(4));
             //System.out.println(worldModel.querySurroundingsConfidence(4));
             //System.out.println(worldModel.querySurroundingsWalkable(4));
 
@@ -84,7 +84,7 @@ public class PlayingAgent3
 
                 oldAction = executorResponse.action();
 
-                //performAction(oldAction);
+                performAction(oldAction);
                 executionRounds.getLast().descriptions().add(executorResponse.description().toString() + "\n" +  visionResponse);
             }
 
