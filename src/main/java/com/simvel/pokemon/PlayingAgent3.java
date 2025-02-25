@@ -22,73 +22,48 @@ public class PlayingAgent3
 {
     // gcloud init
     // gcloud auth application-default login
+    // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
     private static final String LOCATION = "us-central1";
-    //gemini-2.0-flash-thinking-exp-01-21
-    //gemini-2.0-flash-001
-    private static final String MODEL_ID = "gemini-2.0-flash-001";
-    private static final String MODEL_ID_THINKING = "gemini-2.0-flash-thinking-exp-01-21";
-    //private static final String MODEL_ID_THINKING = "gemini-2.0-pro-exp-02-05";
+    private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
-    private static final Map<String, String> data = new HashMap<>();
-    private static final List<ExecutionRound> executionRounds = new LinkedList<>();
+    private static final List<Round> story = new LinkedList<>();
+    private static final Map<Integer, Integer> tileCache = new HashMap<>();
+    private static final Map<Integer, Tile2> canonicalTile = new HashMap<>();
 
     public static void main(String[] args) throws JsonProcessingException
     {
-        ChatLanguageModel model = VertexAiGeminiChatModel.builder()
+        ChatLanguageModel chatModel = VertexAiGeminiChatModel.builder()
             .project(PROJECT_ID)
             .location(LOCATION)
-            .modelName(MODEL_ID_THINKING)
+            .modelName(MODEL_ID)
             .maxOutputTokens(8192)
             .build();
 
-        WorldModel2 worldModel = new WorldModel2();
-        String oldAction = "";
-
-        while (true)
+        for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
-            delay(4_000);
             List<ImageContent> img = getImageContents(VisionType.GRID);
-            System.out.println("Screenshot taken");
-
-            boolean planningRound = executionRounds.isEmpty() || executionRounds.getLast().descriptions().size() > 8;
             List<String> observedImages = img.subList(1, img.size()).stream().map(imageContent -> imageContent.image().base64Data()).toList();
-            List<WorldModel2.Tile> observedGrid = LPIPSClient.sendRequests(observedImages, worldModel.getTiles().values().stream().toList());
-
-            Optional<String> jsonResVision = askModel(model, img.subList(0,1), PromptBuilder.createPrompt(PromptType.SEE, VisionType.SINGLE, executionRounds, null, null, observedGrid));
+            List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
+            String observedGridClean = formatTileGrid(observedGrid);
+            Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGrid));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
-            worldModel.updateWorld(oldAction, visionResponse, observedGrid);
-            System.out.println(worldModel.querySurroundings(4));
-            System.out.println(worldModel.querySurroundingTiles(4));
-            //System.out.println(worldModel.querySurroundingsConfidence(4));
-            //System.out.println(worldModel.querySurroundingsWalkable(4));
 
-            Optional<String> jsonRes;
-            if (planningRound)
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
+            if (extracted(jsonRes)) continue;
+            ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
+
+            List<String> desiredActions = executorResponse.actions();
+            List<String> performedActions = new ArrayList<>();
+            for (String action : desiredActions)
             {
-                jsonRes = askModel(model, img.subList(0, 1), PromptBuilder.createPrompt(PromptType.PLAN, VisionType.SINGLE, executionRounds, data, worldModel, null));
-                if (extracted(jsonRes)) continue;
-                PlannerResponse plannerResponse = new ObjectMapper().readValue(jsonRes.get(), PlannerResponse.class);
-
-                data.put("knowledge", plannerResponse.knowledge().toString());
-                data.put("plan", plannerResponse.plan().toString());
-                int executionRoundNumber = executionRounds.isEmpty() ? 0 : executionRounds.getLast().i();
-                executionRounds.add(new ExecutionRound(executionRoundNumber + 1, plannerResponse.policy(), new ArrayList<>()));
-            }
-            else
-            {
-                // Act based on world model and policy
-                jsonRes = askModel(model, List.of(), PromptBuilder.createPrompt(PromptType.ACT, VisionType.SINGLE, executionRounds, null, worldModel, observedGrid));
-                if (extracted(jsonRes)) continue;
-                ExecutorResponse executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse.class);
-
-                oldAction = executorResponse.action();
-
-                performAction(oldAction);
-                executionRounds.getLast().descriptions().add(executorResponse.description().toString() + "\n" +  visionResponse);
+                performAction(action);
+                performedActions.add(action);
+                delay(1_000);
             }
 
-            delay(1_000);
+            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
+            round++;
         }
     }
 
@@ -111,6 +86,25 @@ public class PlayingAgent3
         {
             throw new RuntimeException(e);
         }
+    }
+
+    public static String formatTileGrid(List<Tile2> tiles)
+    {
+        StringBuilder grid = new StringBuilder();
+        int count = 0;
+
+        for (Tile2 tile : tiles)
+        {
+            grid.append(tile.getId()).append(" ");
+            count++;
+
+            if (count % 10 == 0)
+            {
+                grid.append("\n");
+            }
+        }
+
+        return grid.toString().trim();
     }
 
     @NotNull

@@ -73,7 +73,7 @@ public class WorldModel {
      */
     public void updateWorld(VisionResponse2 response, boolean sceneChange, String prevAction, boolean ported)
     {
-        boolean moved = sceneChange && response.overworld();
+        boolean moved = sceneChange;
 
         int currentTileX = offsetX + 4;
         int currentTileY = offsetY + 4;
@@ -132,7 +132,7 @@ public class WorldModel {
         }
         System.out.println("Facing " + facingTileX + " " + facingTileY);
 
-        List<List<String>> grid = response.grid();
+        List<List<String>> grid = List.of();
         for (int row = 0; row < grid.size(); row++) {
             List<String> gridRow = grid.get(row);
             for (int col = 0; col < gridRow.size(); col++) {
@@ -149,8 +149,8 @@ public class WorldModel {
 
         this.worldGrid.get(new Point(currentTileX, currentTileY)).walkable = true;
 
-        boolean stuck = response.overworld() && !sceneChange && attemptedMove;
-        System.out.println("Stuck " + stuck + " overworld " + response.overworld() + " scenechange " + sceneChange + " attemptedmove " + attemptedMove);
+        boolean stuck = !sceneChange && attemptedMove;
+        System.out.println("Stuck " + stuck + " scenechange " + sceneChange + " attemptedmove " + attemptedMove);
         if (stuck)
         {
             this.worldGrid.get(new Point(facingTileX, facingTileY)).walkable = false;
@@ -165,7 +165,7 @@ public class WorldModel {
             System.out.println("Ported " + ported);
         }
 
-        boolean interacted = !response.overworld() && prevAction.equalsIgnoreCase("A");
+        boolean interacted = prevAction.equalsIgnoreCase("A");
         if (interacted)
         {
             // tile in facing direction should be tagged as interactable

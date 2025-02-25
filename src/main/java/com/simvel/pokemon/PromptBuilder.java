@@ -238,7 +238,7 @@ public class PromptBuilder
         };
     }
 
-    public static String createPrompt(PromptType promptType, VisionType visionType, List<ExecutionRound> executionRounds, Map<String, String> data, WorldModel2 worldModel, List<WorldModel2.Tile> observedGrid)
+    public static String createPrompt(PromptType promptType, VisionType visionType, List<ExecutionRound> executionRounds, Map<String, String> data, WorldModel2 worldModel, List<Tile> observedGrid)
     {
         String imageContextDescription = getImageContextDescription(visionType);
 
@@ -292,8 +292,9 @@ public class PromptBuilder
             case SEE -> """
             You are trying to beat Pokémon Blue. You are currently in vision mode so your job is just to make the world view more accurate, which is then used by the plan and act modes
             
-            If the entire world is the overworld (no dialogue, menu, or battle is present), describe the view holistically. Then, make an elaborate description of each of the 10x9 grid tiles, outlined by the red lines.
-            The overworld structure has already been tokenized by grouping similar tiles. The tokenized can only see superficial similarity and has no idea what the tiles represent in the game. The grid of the tokens of the current game view is supplied below. This grid determines the structure of the view, so your job is to use the image supplied structured token grid to describe the tokens through their keys
+            If the entire world is the overworld (no dialogue, menu, or battle is present), observed the game screen and the 10x9 grid, outlined by the red lines.
+            The overworld structure has already been tokenized by grouping similar tiles. The tokenized grid can only see superficial similarity and has no idea what the tiles represent in the game.
+            The grid of the tokens of the current game view is supplied below. Since this grid already handled the structure of the view, your job is to use the image and supplied structured token grid to describe the tokens through their keys
             
             Example response with the exact json format to follow (do not invent new fields):
             {
@@ -340,7 +341,7 @@ public class PromptBuilder
             2. World model: \n%s
             """.formatted(
                 executionRounds.isEmpty() ? "empty" : executionRounds.getLast(),
-                tokenGrid(observedGrid).stream().map(innerList -> innerList.stream().map(WorldModel2.Tile::toString).collect(Collectors.joining(" "))).collect(Collectors.joining("\n"))
+                tokenGrid(observedGrid).stream().map(innerList -> innerList.stream().map(Tile::toString).collect(Collectors.joining(" "))).collect(Collectors.joining("\n"))
             );
         };
     }

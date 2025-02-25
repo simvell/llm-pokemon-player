@@ -1,7 +1,8 @@
 package com.simvel.pokemon;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.simvel.pokemon.domain.WorldModel2;
+import com.simvel.pokemon.domain.Tile2;
+import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,22 +15,133 @@ import java.util.concurrent.*;
 public class LPIPSClient {
     private static final int MAX_RETRIES = 3;
     private static final Semaphore semaphore = new Semaphore(20);
+    private static final ExecutorService executor = Executors.newFixedThreadPool(2);
     private static final HttpClient client = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
         .build();
 
     // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
 
-    public static List<WorldModel2.Tile> sendRequests(List<String> observedImages, List<WorldModel2.Tile> establishedTiles) {
+    public static List<Tile2> sendRequests(List<String> observedImages, Map<Integer, Tile2> establishedTiles, Map<Integer, Integer> tileCache)
+    {
         try {
-            ExecutorService executor = Executors.newFixedThreadPool(2);
-            // List to store tasks that include the images compared and the associated future.
-            List<ComparisonTask> tasks = new ArrayList<>();
+            List<ComparisonTask> tasks = getComparisonTasks(observedImages, establishedTiles, tileCache);
 
-            // For each observed image, compare it with each already established tile.
+            // Wait until all comparisons have completed.
+            CompletableFuture.allOf(tasks.stream()
+                .map(task -> task.future)
+                .toArray(CompletableFuture[]::new)).join();
+
+            // Map each observed image to its best matching established tile (if any)
+            Map<String, MatchResult> observedMatches = new HashMap<>();
+            for (ComparisonTask task : tasks) {
+                double distance;
+                if (task.knownMatch)
+                {
+                    distance = 0.0;
+                }
+                else
+                {
+                    HttpResponse<String> response = task.future.get();
+                    LpipsResponse lpipsRes = new ObjectMapper().readValue(response.body(), LpipsResponse.class);
+                    distance = lpipsRes.lpips_distance;
+                }
+                // If the distance is below the threshold, consider it a match.
+                if (distance < 0.2) {
+                    // For multiple matches, keep the one with the smallest distance.
+                    if (!observedMatches.containsKey(task.observedImage) || distance < observedMatches.get(task.observedImage).distance) {
+                        observedMatches.put(task.observedImage, new MatchResult(task.establishedTile, distance));
+                    }
+                }
+            }
+
+            // Determine which observed images did not match any established tile.
+            Set<String> unmatchedObserved = new HashSet<>(observedImages);
+            unmatchedObserved.removeAll(observedMatches.keySet());
+
+            // For each unmatched observed image, create a new tile candidate.
+            // We store these in a map that associates each candidate with all observed images that produced it.
+            Map<Tile2, Set<String>> newTileCandidates = new HashMap<>();
+            for (String obsImage : unmatchedObserved) {
+                // Assume the constructor builds a new tile from the observed image.
+                Tile2 newTile = new Tile2(obsImage);
+                Set<String> assigned = new HashSet<>();
+                assigned.add(obsImage);
+                newTileCandidates.put(newTile, assigned);
+            }
+
+            // Cross-compare candidate new tiles with each other and merge duplicates.
+            List<Tile2> candidateTiles = new ArrayList<>(newTileCandidates.keySet());
+            for (int i = 0; i < candidateTiles.size(); i++) {
+                Tile2 tileA = candidateTiles.get(i);
+                if (!newTileCandidates.containsKey(tileA)) continue; // already merged
+                for (int j = i + 1; j < candidateTiles.size(); j++) {
+                    Tile2 tileB = candidateTiles.get(j);
+                    if (!newTileCandidates.containsKey(tileB)) continue;
+                    double dist = computeLpipsDistance(tileA, tileB);
+                    if (dist < 0.2) {
+                        // Merge: add all observed images from tileB into tileA's set.
+                        newTileCandidates.get(tileA).addAll(newTileCandidates.get(tileB));
+                        // Remove tileB from the candidate set.
+                        newTileCandidates.remove(tileB);
+                    }
+                }
+            }
+
+            // Update the mapping for all observed images that ended up as new tiles.
+            for (Map.Entry<Tile2, Set<String>> entry : newTileCandidates.entrySet()) {
+                Tile2 canonicalTile = entry.getKey();
+                for (String obsImage : entry.getValue()) {
+                    observedMatches.put(obsImage, new MatchResult(canonicalTile, 0.0));
+                }
+            }
+
+            // For every observed image that was processed, map its hashCode to the hashCode
+            // of the canonical image of the Tile2 it is associated with.
             for (String obsImage : observedImages) {
-                for (WorldModel2.Tile estTile : establishedTiles) {
-                    double ratio = Math.abs(((double) (obsImage.length() - estTile.getBase64Representation().length()) / obsImage.length()));
+                MatchResult match = observedMatches.get(obsImage);
+                if (match != null) {
+                    tileCache.put(obsImage.hashCode(), match.tile.getCanonicalImage().hashCode());
+                }
+            }
+            // ---------------------------------------------
+
+            // Prepare the final list mapping observed images in their original order to their resulting tile.
+            List<Tile2> finalMappingList = new ArrayList<>();
+            for (String obsImage : observedImages) {
+                MatchResult match = observedMatches.get(obsImage);
+                if (match != null) {
+                    finalMappingList.add(match.tile);
+                } else {
+                    // Fallback in case no mapping exists (this case shouldn't occur based on the logic).
+                    finalMappingList.add(null);
+                }
+            }
+
+            return finalMappingList;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Collections.emptyList();
+        }
+    }
+
+    @NotNull
+    private static List<ComparisonTask> getComparisonTasks(List<String> observedImages, Map<Integer, Tile2> establishedTiles, Map<Integer, Integer> tileCache) throws InterruptedException
+    {
+        List<ComparisonTask> tasks = new ArrayList<>();
+
+        // For each observed image, compare it with each already established tile.
+        for (String obsImage : observedImages)
+        {
+            if (tileCache.containsKey(obsImage.hashCode()))
+            {
+                Tile2 tile2 = establishedTiles.get(tileCache.get(obsImage.hashCode()));
+                tasks.add(new ComparisonTask(obsImage, tile2, true));
+            } else
+            {
+                for (Tile2 estTile : establishedTiles.values())
+                {
+                    double ratio = Math.abs(((double) (obsImage.length() - estTile.getCanonicalImage().length()) / obsImage.length()));
                     if (ratio > 1.4)
                     {
                         // PNG complexity too different, probably not similar
@@ -37,7 +149,7 @@ public class LPIPSClient {
                     }
                     String jsonPayload = String.format(
                         "{\"image1\": \"%s\", \"image2\": \"%s\"}",
-                        obsImage, estTile.getBase64Representation()
+                        obsImage, estTile
                     );
 
                     HttpRequest request = HttpRequest.newBuilder()
@@ -55,114 +167,37 @@ public class LPIPSClient {
                     tasks.add(new ComparisonTask(obsImage, estTile, future));
                 }
             }
-
-            // Wait until all comparisons have completed.
-            CompletableFuture.allOf(tasks.stream()
-                .map(task -> task.future)
-                .toArray(CompletableFuture[]::new)).join();
-
-            // Map each observed image to its best matching established tile (if any)
-            Map<String, MatchResult> observedMatches = new HashMap<>();
-            for (ComparisonTask task : tasks) {
-                HttpResponse<String> response = task.future.get();
-                LpipsResponse lpipsRes = new ObjectMapper().readValue(response.body(), LpipsResponse.class);
-                double distance = lpipsRes.lpips_distance;
-                // If the distance is below the threshold, consider it a match.
-                if (distance < 0.2) {
-                    // For multiple matches, keep the one with the smallest distance.
-                    if (!observedMatches.containsKey(task.observedImage) || distance < observedMatches.get(task.observedImage).distance) {
-                        observedMatches.put(task.observedImage, new MatchResult(task.establishedTile, distance));
-                    }
-                }
-            }
-
-            // Determine which observed images did not match any established tile.
-            Set<String> unmatchedObserved = new HashSet<>(observedImages);
-            unmatchedObserved.removeAll(observedMatches.keySet());
-
-            // For each unmatched observed image, create a new tile candidate.
-            // We store these in a map that associates each candidate with all observed images that produced it.
-            Map<WorldModel2.Tile, Set<String>> newTileCandidates = new HashMap<>();
-            for (String obsImage : unmatchedObserved) {
-                // Assume the constructor builds a new tile from the observed image.
-                WorldModel2.Tile newTile = new WorldModel2.Tile(obsImage);
-                Set<String> assigned = new HashSet<>();
-                assigned.add(obsImage);
-                newTileCandidates.put(newTile, assigned);
-            }
-
-            // Cross-compare candidate new tiles with each other and merge duplicates.
-            List<WorldModel2.Tile> candidateTiles = new ArrayList<>(newTileCandidates.keySet());
-            for (int i = 0; i < candidateTiles.size(); i++) {
-                WorldModel2.Tile tileA = candidateTiles.get(i);
-                if (!newTileCandidates.containsKey(tileA)) continue; // already merged
-                for (int j = i + 1; j < candidateTiles.size(); j++) {
-                    WorldModel2.Tile tileB = candidateTiles.get(j);
-                    if (!newTileCandidates.containsKey(tileB)) continue;
-                    double dist = computeLpipsDistance(tileA, tileB);
-                    if (dist < 0.2) {
-                        // Merge: add all observed images from tileB into tileA's set.
-                        newTileCandidates.get(tileA).addAll(newTileCandidates.get(tileB));
-                        // Remove tileB from the candidate set.
-                        newTileCandidates.remove(tileB);
-                    }
-                }
-            }
-
-            // Update the mapping for all observed images that ended up as new tiles.
-            for (Map.Entry<WorldModel2.Tile, Set<String>> entry : newTileCandidates.entrySet()) {
-                WorldModel2.Tile canonicalTile = entry.getKey();
-                for (String obsImage : entry.getValue()) {
-                    observedMatches.put(obsImage, new MatchResult(canonicalTile, 0.0));
-                }
-            }
-
-            // Add the unique new tiles to your establishedTiles list.
-            /*for (WorldModel2.Tile newTile : newTileCandidates.keySet()) {
-                if (!establishedTiles.contains(newTile)) {
-                    establishedTiles.add(newTile);
-                }
-            }*/
-
-            // Prepare the final list mapping observed images in their original order to their resulting tile.
-            List<WorldModel2.Tile> finalMappingList = new ArrayList<>();
-            for (String obsImage : observedImages) {
-                MatchResult match = observedMatches.get(obsImage);
-                if (match != null) {
-                    finalMappingList.add(match.tile);
-                } else {
-                    // Fallback in case no mapping exists (this case shouldn't occur based on the logic).
-                    finalMappingList.add(null);
-                }
-            }
-
-            executor.shutdown();
-            return finalMappingList;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return Collections.emptyList();
         }
+        return tasks;
     }
 
     // Helper class to capture the context of a comparison.
     private static class ComparisonTask {
         String observedImage;
-        WorldModel2.Tile establishedTile;
+        Tile2 establishedTile;
         CompletableFuture<HttpResponse<String>> future;
+        boolean knownMatch;
 
-        public ComparisonTask(String observedImage, WorldModel2.Tile establishedTile, CompletableFuture<HttpResponse<String>> future) {
+        public ComparisonTask(String observedImage, Tile2 establishedTile, CompletableFuture<HttpResponse<String>> future) {
             this.observedImage = observedImage;
             this.establishedTile = establishedTile;
             this.future = future;
+            this.knownMatch = false;
+        }
+
+        public ComparisonTask(String observedImage, Tile2 establishedTile, boolean knownMatch) {
+            this.observedImage = observedImage;
+            this.establishedTile = establishedTile;
+            this.knownMatch = knownMatch;
         }
     }
 
     // Helper class to record the best match for an observed image.
     private static class MatchResult {
-        WorldModel2.Tile tile;
+        Tile2 tile;
         double distance;
 
-        public MatchResult(WorldModel2.Tile tile, double distance) {
+        public MatchResult(Tile2 tile, double distance) {
             this.tile = tile;
             this.distance = distance;
         }
@@ -170,11 +205,11 @@ public class LPIPSClient {
 
     // Synchronous helper to compute LPIPS distance between two tiles.
     // This uses the same lpips service, but in a blocking call.
-    private static double computeLpipsDistance(WorldModel2.Tile tile1, WorldModel2.Tile tile2) {
+    private static double computeLpipsDistance(Tile2 tile1, Tile2 tile2) {
         try {
             String jsonPayload = String.format(
                 "{\"image1\": \"%s\", \"image2\": \"%s\"}",
-                tile1.getBase64Representation(), tile2.getBase64Representation()
+                tile1.getCanonicalImage(), tile2.getCanonicalImage()
             );
             HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:8000/lpips"))
@@ -189,7 +224,6 @@ public class LPIPSClient {
             return Double.MAX_VALUE;
         }
     }
-
 
     private record LpipsResponse(double lpips_distance)
     {

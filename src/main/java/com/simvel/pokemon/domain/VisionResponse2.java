@@ -6,4 +6,4 @@ import java.util.List;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record VisionResponse2(List<List<String>> grid, Map<String, String> keys, boolean overworld) implements VisionResponse {}
+public record VisionResponse2(Map<String, String> keys, String description) implements VisionResponse {}
