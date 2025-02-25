@@ -50,6 +50,7 @@ public class PlayingAgent3
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
 
+            delay(3_000);
             Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
@@ -65,7 +66,6 @@ public class PlayingAgent3
 
             story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
             round++;
-            delay(5_000);
         }
     }
 
@@ -73,6 +73,7 @@ public class PlayingAgent3
     {
         if (jsonRes.isEmpty())
         {
+            System.out.println("Failed to talk to model");
             delay(5_000);
             return true;
         }
@@ -125,6 +126,7 @@ public class PlayingAgent3
         {
             return Optional.empty();
         }
+        System.out.println(response.aiMessage().text());
         String jsonRes = extractJson(response.aiMessage().text());
         logToFile(txt.text(), jsonRes);
         System.out.println(jsonRes);
@@ -244,7 +246,8 @@ public class PlayingAgent3
 
     private static String extractJson(String input)
     {
-        input = sanitizeJsonString(input);
+        //input = sanitizeJson(input);
+        //input = sanitizeJsonString(input);
         // Remove code fences if present (e.g., ```json ... ```)
         input = input.trim();
         if (input.startsWith("```")) {
@@ -269,6 +272,11 @@ public class PlayingAgent3
         return json
             .replace("\\'", "'")
             .replaceAll("\\\\(?!n)", "");
+    }
+    public static String sanitizeJson(String json)
+    {
+        return json.replaceAll("(?<!\\\\)\"", "\\\\\"") // Escape unescaped quotes
+            .replace("\\\\\"", "\""); // Prevent double escaping
     }
 
 }
