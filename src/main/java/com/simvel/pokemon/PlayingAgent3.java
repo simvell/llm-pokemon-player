@@ -45,7 +45,7 @@ public class PlayingAgent3
             List<String> observedImages = img.subList(1, img.size()).stream().map(imageContent -> imageContent.image().base64Data()).toList();
             List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
             String observedGridClean = formatTileGrid(observedGrid);
-            Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGrid));
+            Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
 

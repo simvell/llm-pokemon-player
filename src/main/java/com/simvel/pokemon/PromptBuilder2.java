@@ -3,15 +3,10 @@ package com.simvel.pokemon;
 import com.simvel.pokemon.domain.*;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import static com.simvel.pokemon.domain.WorldModel2.tokenGrid;
-import static com.simvel.pokemon.domain.WorldModel2.tokenIdGrid;
 
 public class PromptBuilder2
 {
-    public static String visionPrompt(List<Tile2> observedGrid)
+    public static String visionPrompt(String observedGrid)
     {
         return """
             You are a vision agent in a system that plays Pokémon Blue. Your job is to provide qualitative data of what is on the game screen at this moment.
@@ -150,8 +145,8 @@ public class PromptBuilder2
             
             Generated json response
             {
-                "actions": ["down", "down"],
                 "motivation": "I want to keep moving into the large build, I now see a door and should proceed towards it",
+                "actions": ["down", "down"]
             }
             
             The actions must be a list of these values: up, down, left, right, A, B, start, select. Keep the list below 5 or so actions

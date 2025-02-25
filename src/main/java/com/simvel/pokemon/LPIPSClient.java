@@ -1,6 +1,7 @@
 package com.simvel.pokemon;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.util.concurrent.Futures;
 import com.simvel.pokemon.domain.Tile2;
 import org.jetbrains.annotations.NotNull;
 
@@ -89,9 +90,10 @@ public class LPIPSClient {
             }
 
             // Update the mapping for all observed images that ended up as new tiles.
-            for (Map.Entry<Tile2, Set<String>> entry : newTileCandidates.entrySet()) {
-                Tile2 canonicalTile = entry.getKey();
-                for (String obsImage : entry.getValue()) {
+            for (Map.Entry<Tile2, Set<String>> newTileCandidate : newTileCandidates.entrySet()) {
+                Tile2 canonicalTile = newTileCandidate.getKey();
+                establishedTiles.put(canonicalTile.getCanonicalImage().hashCode(), canonicalTile);
+                for (String obsImage : newTileCandidate.getValue()) {
                     observedMatches.put(obsImage, new MatchResult(canonicalTile, 0.0));
                 }
             }
@@ -188,6 +190,7 @@ public class LPIPSClient {
         public ComparisonTask(String observedImage, Tile2 establishedTile, boolean knownMatch) {
             this.observedImage = observedImage;
             this.establishedTile = establishedTile;
+            this.future = CompletableFuture.completedFuture(null);
             this.knownMatch = knownMatch;
         }
     }
@@ -225,7 +228,7 @@ public class LPIPSClient {
         }
     }
 
-    private record LpipsResponse(double lpips_distance)
+    private record LpipsResponse(double lpips_distance, String detail)
     {
     }
 
