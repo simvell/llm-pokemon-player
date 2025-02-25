@@ -45,6 +45,7 @@ public class PlayingAgent3
             List<String> observedImages = img.subList(1, img.size()).stream().map(imageContent -> imageContent.image().base64Data()).toList();
             List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
             String observedGridClean = formatTileGrid(observedGrid);
+            System.out.println(observedGridClean);
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
@@ -64,6 +65,7 @@ public class PlayingAgent3
 
             story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
             round++;
+            delay(5_000);
         }
     }
 
@@ -88,20 +90,21 @@ public class PlayingAgent3
         }
     }
 
-    public static String formatTileGrid(List<Tile2> tiles)
-    {
+    public static String formatTileGrid(List<Tile2> tiles) {
+        if (tiles.isEmpty()) return "";
+
+        int numRows = 9; // Assuming a fixed number of rows
+        int numCols = (int) Math.ceil(tiles.size() / (double) numRows);
         StringBuilder grid = new StringBuilder();
-        int count = 0;
 
-        for (Tile2 tile : tiles)
-        {
-            grid.append(tile.getId()).append(" ");
-            count++;
-
-            if (count % 10 == 0)
-            {
-                grid.append("\n");
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numCols; col++) {
+                int index = col * numRows + row;
+                if (index < tiles.size()) {
+                    grid.append(tiles.get(index).getId()).append(" ");
+                }
             }
+            grid.append("\n");
         }
 
         return grid.toString().trim();
