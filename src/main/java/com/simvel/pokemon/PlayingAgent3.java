@@ -18,7 +18,6 @@ import java.io.PrintWriter;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class PlayingAgent3
@@ -72,9 +71,11 @@ public class PlayingAgent3
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
 
+            VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse);
+
             delay(3_000);
 
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + updatedVisionResponse));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
 
@@ -88,6 +89,21 @@ public class PlayingAgent3
             story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
             logStoryToFile(story.toString());
         }
+    }
+
+    @NotNull
+    private static VisionResponse2 getVisionResponse2(VisionResponse2 visionResponse)
+    {
+        HashMap<String, String> newKeys = new HashMap<>();
+        visionResponse.keys().forEach((tileId, description) ->
+        {
+
+            Tile2 tile21 = canonicalTile.values().stream().filter(tile2 -> tile2.getId().equals(tileId)).findFirst().orElseThrow();
+            tile21.updateRecentDescriptions(description);
+            newKeys.put(tileId, tile21.getBestDescription());
+        });
+        VisionResponse2 updatedVisionResponse = new VisionResponse2(newKeys, visionResponse.description());
+        return updatedVisionResponse;
     }
 
     @NotNull
