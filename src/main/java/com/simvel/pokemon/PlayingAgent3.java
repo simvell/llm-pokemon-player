@@ -1,5 +1,6 @@
 package com.simvel.pokemon;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simvel.pokemon.domain.*;
@@ -49,6 +50,8 @@ public class PlayingAgent3
     {
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
+            ObjectMapper objectMapper = new ObjectMapper();
+            objectMapper.enable(JsonParser.Feature.ALLOW_TRAILING_COMMA);
             if (round % 10 == 0 && round > 0)
             {
                 int startRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
@@ -57,7 +60,7 @@ public class PlayingAgent3
 
                 Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.sleepPrompt(story, startRound, endRound));
                 if (extracted(jsonResSleep)) continue;
-                SleepResponse sleepResponse = new ObjectMapper().readValue(jsonResSleep.get(), SleepResponse.class);
+                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
 
                 List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
                 story.removeAll(rounds);
@@ -69,15 +72,16 @@ public class PlayingAgent3
 
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
-            VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
+            VisionResponse2 visionResponse = objectMapper.readValue(jsonResVision.get(), VisionResponse2.class);
 
             VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse);
+            System.out.println(updatedVisionResponse);
 
             delay(3_000);
 
             Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + updatedVisionResponse));
             if (extracted(jsonRes)) continue;
-            ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
+            ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 
             List<String> performedActions = new ArrayList<>();
             for (String action : executorResponse.actions())
