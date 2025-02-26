@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simvel.pokemon.domain.*;
 import dev.langchain4j.data.message.*;
+import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
@@ -26,8 +27,10 @@ public class PlayingAgent3
     // gcloud auth application-default login
     // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
     private static final String LOCATION = "us-central1";
-    private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
+    //private static final String LOCATION2 = "europe-west1";
+    //private static final String MODEL_ID = "claude-3-7-sonnet@20250219";
+    private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
     private static final LinkedList<StoryElement> story = new LinkedList<>();
     private static final Map<Integer, Integer> tileCache = new HashMap<>();
     private static final Map<Integer, Tile2> canonicalTile = new HashMap<>();
@@ -36,6 +39,11 @@ public class PlayingAgent3
         .location(LOCATION)
         .modelName(MODEL_ID)
         .maxOutputTokens(8192)
+        .build();
+
+    private static ChatLanguageModel chatModel2 = AnthropicChatModel.builder()
+        .modelName("claude-3-7-sonnet-20250219")
+        .apiKey(System.getenv("CLAUDE_API_KEY"))
         .build();
 
     public static void main(String[] args) throws JsonProcessingException
@@ -158,6 +166,7 @@ public class PlayingAgent3
             future.cancel(true);
             return Optional.empty();
         } catch (Exception e) {
+            System.err.println(e);
             return Optional.empty();
         } finally {
             executor.shutdown();
