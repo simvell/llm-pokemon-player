@@ -149,12 +149,14 @@ public class PromptBuilder2
                 "actions": ["down", "down"]
             }
             
+            Please remember that your vision is not perfect. If something seems strange, do not assume that the game is complicated or glitchy, but rather that your vision and object recognition is imperfect. But note that the tokens themselves are deterministic, even if what they are mapped to can vary
             The actions must be a list of these values: up, down, left, right, A, B, start, select. Keep the list below 5 or so actions
             
             So for this current round, you must work with this input:
             %s
             current round
             %s
+            Image data of the game screen can is also supplied
             """.formatted(story, tokenGridAndKeysAndDescription);
     }
 }

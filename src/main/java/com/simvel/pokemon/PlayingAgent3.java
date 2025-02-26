@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.stream.Stream;
 
 public class PlayingAgent3
@@ -46,12 +47,14 @@ public class PlayingAgent3
             List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
             String observedGridClean = formatTileGrid(observedGrid);
             System.out.println(observedGridClean);
+            System.out.println("Asking vision model");
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
 
             delay(3_000);
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
+            System.out.println("Asking act model");
+            Optional<String> jsonRes = askModel(chatModel, img.subList(0, 1), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
 
@@ -117,20 +120,29 @@ public class PlayingAgent3
         TextContent txt = TextContent.from(prompt);
         List<Content> contents = Stream.concat(Stream.of(txt), img.stream()).toList();
         ChatMessage userMessage = UserMessage.from(contents);
-        ChatResponse response;
-        try
-        {
-            response = model.chat(userMessage);
-        }
-        catch (RuntimeException e)
-        {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<String> future = executor.submit(() -> {
+            ChatResponse chat = model.chat(userMessage);
+            System.out.println(chat.aiMessage().text());
+            String jsonRes = extractJson(chat.aiMessage().text());
+            logToFile(txt.text(), jsonRes);
+            System.out.println(jsonRes);
+            return jsonRes;
+        });
+
+        try {
+            String result = future.get(10, TimeUnit.SECONDS); // Set timeout here
+            System.out.println("Result: " + result);
+            return Optional.ofNullable(result);
+        } catch (TimeoutException e) {
+            System.err.println("Timeout! Model took too long.");
+            future.cancel(true);
             return Optional.empty();
+        } catch (Exception e) {
+            return Optional.empty();
+        } finally {
+            executor.shutdown();
         }
-        System.out.println(response.aiMessage().text());
-        String jsonRes = extractJson(response.aiMessage().text());
-        logToFile(txt.text(), jsonRes);
-        System.out.println(jsonRes);
-        return Optional.of(jsonRes);
     }
 
     @NotNull
