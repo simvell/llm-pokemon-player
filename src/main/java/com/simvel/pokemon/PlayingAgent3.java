@@ -96,7 +96,7 @@ public class PlayingAgent3
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
+            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.toString()));
             logStoryToFile(story.toString());
         }
     }
