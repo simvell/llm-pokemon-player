@@ -14,8 +14,8 @@ public class PromptBuilder2
             Some preprocessing has already been done. This preprocessing has divided up the image and tokenized elements in a 10x9 grid and grouped similar tokens.
             This has been done to not overwhelm the system into trying to find every extractable detail in a single forward pass.
             
-            If the player appears to be walking freely in the overworld (no dialogue, menu, or battle is present), your job is to consider the game screen, along with the tokenized grid, and provide a map describing what each token represents in natural language. This means that we can store game screens in a few characters of text, allowing other agents to make intelligent actions and reflections without relying on thousands of high fidelity images.
-            If, however, the player is not walking freely in the overworld (dialogue, menu, or battle is present), your job is to provide a free text description of the screen. What situation is displayed, what options are available, what option is selected, what text is present, any anything else relevant. Ignore the token grid and the keys in the response in this case.
+            If the player appears to be walking freely in the overworld (no dialogue, menu, or battle is present), your job is to consider the game screen, along with the tokenized grid, and provide a map describing what each token represents in natural language. This means that we can store game screens in a few characters of text, allowing other agents to make intelligent actions and reflections without relying on thousands of high fidelity images. You shall also provide a free text description of the holistic view
+            If, however, the player is not walking freely in the overworld (dialogue, menu, or battle is present), your job is to consider the game screen, and only provide a free text description of the screen. What situation is displayed, what options are available, what option is selected, what text is present, any anything else relevant. Ignore the token grid and the keys in the response in this case.
             
             The following are some examples where we give some available resources followed by an example response for that case:
             
@@ -28,7 +28,7 @@ public class PromptBuilder2
             C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
             A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
             A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 5E6F A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4 C3D4
+            A1B2 5E6F A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             A1B2 56B8 56B8 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             
@@ -36,7 +36,7 @@ public class PromptBuilder2
             
             Generated json response (Note that the player is always on row 5 column 5. Also note that different tokens can represent the same thing):
             {
-                "description": "",
+                "description": "The middle of a town, probably Pallet Town. Three houses, only one is fully visible. There are some sign posts and an NPC but not much else. The player might be facing to the right",
                 "keys": {
                     "3C4D": "Player",
                     "C3D4": "House",
@@ -100,7 +100,7 @@ public class PromptBuilder2
             C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
             A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
             A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 5E6F A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4 C3D4
+            A1B2 5E6F A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
             
@@ -114,7 +114,7 @@ public class PromptBuilder2
                 5E6F: NPC
                 7A8B: Fence
             }
-            description: The middle of a town, probably Pallet Town. Two houses, only one is fully visible
+            description: The middle of a town, probably Pallet Town. Three houses, only one is fully visible. There are some sign posts and an NPC but not much else. The player might be facing to the right
             actions: left, down, down
             motivation: I want to find a door to the large building below since the two other houses are explored and did not seem to advance the story
             --------
@@ -158,7 +158,7 @@ public class PromptBuilder2
             current round
             Token grid:
             %s
-            """.formatted(story, tokenGridAndKeysAndDescription);
+            """.formatted(story.isEmpty() ? "Fresh game, no story yet" : story, tokenGridAndKeysAndDescription);
     }
 
     public static String sleepPrompt(List<StoryElement> story, int startRound, int endRound)
