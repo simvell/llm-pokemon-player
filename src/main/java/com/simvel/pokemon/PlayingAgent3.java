@@ -95,15 +95,18 @@ public class PlayingAgent3
     private static VisionResponse2 getVisionResponse2(VisionResponse2 visionResponse)
     {
         HashMap<String, String> newKeys = new HashMap<>();
-        visionResponse.keys().forEach((tileId, description) ->
+        if (visionResponse.keys() != null)
         {
 
-            Tile2 tile21 = canonicalTile.values().stream().filter(tile2 -> tile2.getId().equals(tileId)).findFirst().orElseThrow();
-            tile21.updateRecentDescriptions(description);
-            newKeys.put(tileId, tile21.getBestDescription());
-        });
-        VisionResponse2 updatedVisionResponse = new VisionResponse2(newKeys, visionResponse.description());
-        return updatedVisionResponse;
+            visionResponse.keys().forEach((tileId, description) ->
+            {
+
+                Tile2 tile21 = canonicalTile.values().stream().filter(tile2 -> tile2.getId().equals(tileId)).findFirst().orElseThrow();
+                tile21.updateRecentDescriptions(description);
+                newKeys.put(tileId, tile21.getBestDescription());
+            });
+        }
+        return new VisionResponse2(newKeys, visionResponse.description());
     }
 
     @NotNull
