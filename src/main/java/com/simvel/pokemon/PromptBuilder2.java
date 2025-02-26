@@ -2,6 +2,7 @@ package com.simvel.pokemon;
 
 import com.simvel.pokemon.domain.*;
 
+import java.util.Comparator;
 import java.util.List;
 
 public class PromptBuilder2
@@ -78,7 +79,7 @@ public class PromptBuilder2
             """.formatted(observedGrid);
     }
 
-    public static String actPrompt(List<Round> story, String tokenGridAndKeysAndDescription)
+    public static String actPrompt(List<StoryElement> story, String tokenGridAndKeysAndDescription)
     {
         return """
             You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
@@ -155,8 +156,63 @@ public class PromptBuilder2
             So for this current round, you must work with this input:
             %s
             current round
+            Token grid:
             %s
-            Image data of the game screen can is also supplied
             """.formatted(story, tokenGridAndKeysAndDescription);
+    }
+
+    public static String sleepPrompt(List<StoryElement> story, int startRound, int endRound)
+    {
+        return """
+            You are an agent in a system that plays Pokémon Blue. Your are a sleep agent, meaning that you take in the raw log of rounds and compact them and derive learnings from them
+            Each round details what was seen, as well as what actions were taken and why
+            
+            The following are some examples where we give some available resources followed by an example response for that case:
+            
+            Example 1:
+            
+            Chapter 1 (covering rounds 0 to 9)
+            
+            I appear to have been in a room. Most likely the starting room, but could also be a pokécenter. I have tried to talk to the NPC, but some observations mention that this is a plant. No dialogue was seen. Pressing start seemed to open the menu, which could be closed by pressing start again. The exit appears to be to the left but multiple tries failed so there might be something wrong with the perception, so another approach is worth trying.
+            --------
+            [rounds 10 to 19]
+            --------
+            round 19
+            view:
+            Token grid:
+            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
+            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
+            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
+            C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
+            A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
+            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
+            A1B2 5E6F A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4 C3D4
+            7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
+            A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
+            
+            keys: {
+                3C4D: Player
+                C3D4: House
+                1A2B: Door
+                A1B2: Grass
+                56B8: Grass
+                E5F6: Sign
+                5E6F: NPC
+                7A8B: Fence
+            }
+            description: The middle of a town, probably Pallet Town. Two houses, only one is fully visible
+            actions: left, down, down
+            motivation: I want to find a door to the large building below since the two other houses are explored and did not seem to advance the story
+            
+            Generated json response
+            {
+                "chapterSummary": "I managed to reach the lower floor by exiting through the stairs. They did not require interacting. I explored the new floor and talked to mom. I found the exit on the southern wall. It was not marked by a door or a symbol. A lot of observations said that token e4ba was an exit, which was false"
+            }
+            
+            Note that your primary task is to question the actions made, and you may even question learnings from previous chapters, in order to make actions in future chapters act in a more informed manner, since they will have this chapter in their context every forward pass
+            
+            Here is the actual story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
+            %s
+            """.formatted(story, startRound, endRound);
     }
 }

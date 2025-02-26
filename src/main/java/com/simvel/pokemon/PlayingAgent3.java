@@ -17,6 +17,7 @@ import java.io.PrintWriter;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class PlayingAgent3
@@ -27,49 +28,67 @@ public class PlayingAgent3
     private static final String LOCATION = "us-central1";
     private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
     private static final String PROJECT_ID = "shining-sol-450516-g4";
-    private static final List<Round> story = new LinkedList<>();
+    private static final LinkedList<StoryElement> story = new LinkedList<>();
     private static final Map<Integer, Integer> tileCache = new HashMap<>();
     private static final Map<Integer, Tile2> canonicalTile = new HashMap<>();
+    private static ChatLanguageModel chatModel = VertexAiGeminiChatModel.builder()
+        .project(PROJECT_ID)
+        .location(LOCATION)
+        .modelName(MODEL_ID)
+        .maxOutputTokens(8192)
+        .build();
 
     public static void main(String[] args) throws JsonProcessingException
     {
-        ChatLanguageModel chatModel = VertexAiGeminiChatModel.builder()
-            .project(PROJECT_ID)
-            .location(LOCATION)
-            .modelName(MODEL_ID)
-            .maxOutputTokens(8192)
-            .build();
-
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
+            if (round % 10 == 0 && round > 10)
+            {
+                int startRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int endRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).max(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int lastChapterIndex = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).max(Comparator.comparing(Integer::intValue)).orElse(0);
+
+                Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.sleepPrompt(story, startRound, endRound));
+                if (extracted(jsonResSleep)) continue;
+                SleepResponse sleepResponse = new ObjectMapper().readValue(jsonResSleep.get(), SleepResponse.class);
+
+                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
+                story.removeAll(rounds);
+                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.chapterSummary()));
+            }
+
             List<ImageContent> img = getImageContents(VisionType.GRID);
-            List<String> observedImages = img.subList(1, img.size()).stream().map(imageContent -> imageContent.image().base64Data()).toList();
-            List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
-            String observedGridClean = formatTileGrid(observedGrid);
-            System.out.println(observedGridClean);
-            System.out.println("Asking vision model");
+            String observedGridClean = rawTokenGrid(img.subList(1, img.size()));
+
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
             VisionResponse2 visionResponse = new ObjectMapper().readValue(jsonResVision.get(), VisionResponse2.class);
 
             delay(3_000);
-            System.out.println("Asking act model");
-            Optional<String> jsonRes = askModel(chatModel, img.subList(0, 1), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
+
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + visionResponse.toString()));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = new ObjectMapper().readValue(jsonRes.get(), ExecutorResponse2.class);
 
-            List<String> desiredActions = executorResponse.actions();
             List<String> performedActions = new ArrayList<>();
-            for (String action : desiredActions)
+            for (String action : executorResponse.actions())
             {
                 performAction(action);
                 performedActions.add(action);
-                delay(1_000);
             }
 
             story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
-            round++;
         }
+    }
+
+    @NotNull
+    private static String rawTokenGrid(List<ImageContent> img)
+    {
+        List<String> observedImages = img.stream().map(imageContent -> imageContent.image().base64Data()).toList();
+        List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
+        String observedGridClean = formatTileGrid(observedGrid);
+        System.out.println(observedGridClean);
+        return observedGridClean;
     }
 
     private static boolean extracted(Optional<String> jsonRes)
@@ -237,6 +256,7 @@ public class PlayingAgent3
                 robot.keyPress(keyCode);
                 robot.delay(150);
                 robot.keyRelease(keyCode);
+                delay(2_000);
                 System.out.println("Performed action: " + action);
             }
         } catch (AWTException e) {

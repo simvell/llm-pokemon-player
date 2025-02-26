@@ -11,9 +11,8 @@ public record VisionResponse2(Map<String, String> keys, String description) impl
     @Override
     public String toString()
     {
-        return "VisionResponse2{" +
-            "keys=" + keys +
-            ", description='" + description + '\'' +
-            '}';
+        return
+            "keys" + keys + "\n" +
+            "description" + description + "\n";
     }
 }
