@@ -78,6 +78,7 @@ public class PlayingAgent3
             }
 
             story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + visionResponse, performedActions, executorResponse.toString()));
+            logStoryToFile(story.toString());
         }
     }
 
@@ -151,7 +152,6 @@ public class PlayingAgent3
 
         try {
             String result = future.get(10, TimeUnit.SECONDS); // Set timeout here
-            System.out.println("Result: " + result);
             return Optional.ofNullable(result);
         } catch (TimeoutException e) {
             System.err.println("Timeout! Model took too long.");
@@ -264,8 +264,16 @@ public class PlayingAgent3
         }
     }
 
+    private static void logStoryToFile(String story) {
+        try (PrintWriter out = new PrintWriter(new FileWriter("story.txt", false))) {
+            out.println(story);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     private static void logToFile(String prompt, String response) {
-        try (PrintWriter out = new PrintWriter(new FileWriter("log.txt", true))) {
+        try (PrintWriter out = new PrintWriter(new FileWriter("log.txt", false))) {
             out.println("Prompt:");
             out.println(prompt);
             out.println("\nResponse:");
