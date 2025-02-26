@@ -42,7 +42,7 @@ public class PlayingAgent3
     {
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
-            if (round % 10 == 0 && round > 10)
+            if (round % 10 == 0 && round > 0)
             {
                 int startRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
                 int endRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).max(Comparator.comparing(Integer::intValue)).orElseThrow();

@@ -209,7 +209,7 @@ public class PromptBuilder2
                 "chapterSummary": "I managed to reach the lower floor by exiting through the stairs. They did not require interacting. I explored the new floor and talked to mom. I found the exit on the southern wall. It was not marked by a door or a symbol. A lot of observations said that token e4ba was an exit, which was false"
             }
             
-            Note that your primary task is to question the actions made, and you may even question learnings from previous chapters, in order to make actions in future chapters act in a more informed manner, since they will have this chapter in their context every forward pass
+            Note that your primary task is to question the actions made, and you may even question learnings from previous chapters, in order to make actions in future chapters act in a more informed manner, since they will have this chapter in their context every forward pass. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
             
             Here is the actual story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
             %s
