@@ -150,6 +150,7 @@ public class PromptBuilder2
                 "actions": ["down", "down"]
             }
             
+            The purpose of "motivation" is partly to give you some tokens to think out loud, but a requirement is that your actions must be REASONABLE. State what solid historical knowledge you base the choice of actions on. Exploratory actions are fine, but you must show that you have not tried this. Badly motivated actions may be denied by a jury
             Please remember that your vision is not perfect. If something seems strange, do not assume that the game is complicated or glitchy, but rather that your vision and object recognition is imperfect. But note that the tokens themselves are deterministic, even if what they are mapped to can vary
             The actions must be a list of these values: up, down, left, right, A, B, start, select. Keep the list below 5 or so actions
             

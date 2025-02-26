@@ -12,7 +12,7 @@ public record VisionResponse2(Map<String, String> keys, String description) impl
     public String toString()
     {
         return
-            "keys" + keys + "\n" +
-            "description" + description + "\n";
+            "keys " + keys + "\n" +
+            "description " + description + "\n";
     }
 }
