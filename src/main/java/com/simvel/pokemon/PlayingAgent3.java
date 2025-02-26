@@ -1,7 +1,9 @@
 package com.simvel.pokemon;
 
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simvel.pokemon.domain.*;
 import dev.langchain4j.data.message.*;
@@ -50,8 +52,11 @@ public class PlayingAgent3
     {
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
-            ObjectMapper objectMapper = new ObjectMapper();
-            objectMapper.enable(JsonParser.Feature.ALLOW_TRAILING_COMMA);
+            JsonFactory factory = JsonFactory.builder()
+                .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+                .build();
+            ObjectMapper objectMapper = new ObjectMapper(factory);
+
             if (round % 10 == 0 && round > 0)
             {
                 int startRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
