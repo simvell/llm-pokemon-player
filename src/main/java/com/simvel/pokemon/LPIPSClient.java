@@ -81,6 +81,7 @@ public class LPIPSClient {
                     if (!newTileCandidates.containsKey(tileB)) continue;
                     double dist = computeLpipsDistance(tileA, tileB);
                     if (dist < 0.2) {
+                        // 404766978
                         // Merge: add all observed images from tileB into tileA's set.
                         newTileCandidates.get(tileA).addAll(newTileCandidates.get(tileB));
                         // Remove tileB from the candidate set.
@@ -113,6 +114,7 @@ public class LPIPSClient {
             for (String obsImage : observedImages) {
                 MatchResult match = observedMatches.get(obsImage);
                 if (match != null) {
+                    // Problem is that X is mapped to 404766978
                     finalMappingList.add(match.tile);
                 } else {
                     // Fallback in case no mapping exists (this case shouldn't occur based on the logic).
@@ -151,7 +153,7 @@ public class LPIPSClient {
                     }
                     String jsonPayload = String.format(
                         "{\"image1\": \"%s\", \"image2\": \"%s\"}",
-                        obsImage, estTile
+                        obsImage, estTile.getCanonicalImage()
                     );
 
                     HttpRequest request = HttpRequest.newBuilder()
@@ -166,7 +168,8 @@ public class LPIPSClient {
                         .whenComplete((resp, ex) -> semaphore.release());
 
                     // Save the task along with its input context.
-                    tasks.add(new ComparisonTask(obsImage, estTile, future));
+                    ComparisonTask e = new ComparisonTask(obsImage, estTile, future);
+                    tasks.add(e);
                 }
             }
         }
