@@ -168,12 +168,14 @@ public class PromptBuilder2
             Each round details what was seen, as well as what actions were taken and why
             
             The following are some examples where we give some available resources followed by an example response for that case:
-            
+  
             Example 1:
             
             Chapter 1 (covering rounds 0 to 9)
             
-            I appear to have been in a room. Most likely the starting room, but could also be a pokécenter. I have tried to talk to the NPC, but some observations mention that this is a plant. No dialogue was seen. Pressing start seemed to open the menu, which could be closed by pressing start again. The exit appears to be to the left but multiple tries failed so there might be something wrong with the perception, so another approach is worth trying.
+            "summary": " I appear to have been in a room. Most likely the starting room, but could also be a Pokécenter. I have tried to talk to the NPC, but some observations mention that this is a plant. No dialogue was seen. Pressing start seemed to open the menu, which could be closed by pressing start again. The exit appears to be to the left but multiple tries failed so there might be something wrong with the perception.",
+            "criticism": "The agent did not explore anything at all. Almost all move were left. The agent pressed A in order to interact and when given no dialogue, it assumed that it needs to keep mashing A, which is silly. It make excuses for retrying by blaming the token descriptions not being perfect",
+            "theory": "I think moving towards a specified token is better than just moving and hoping something good happens. Maybe we should try with proximity before trying to interact or face the token properly"
             --------
             [rounds 10 to 19]
             --------
@@ -206,10 +208,12 @@ public class PromptBuilder2
             
             Generated json response
             {
-                "chapterSummary": "I managed to reach the lower floor by exiting through the stairs. They did not require interacting. I explored the new floor and talked to mom. I found the exit on the southern wall. It was not marked by a door or a symbol. A lot of observations said that token e4ba was an exit, which was false"
+                "summary": "I managed to reach the lower floor by exiting through the stairs. They did not require interacting. I explored the new floor and talked to mom. I found the exit on the southern wall. It was not marked by a door or a symbol. A lot of observations said that token e4ba was an exit, which was false",
+                "criticism": "The agent isn't trying to compare past and current tokens maps, and isn't taking into account what tokens are walkable and not. If they did, they would see that they overshot targets sometimes and walked into f27e, which is clearly a wall or out of bounds of some wort",
+                "theory": "The agent should probably analyse past rounds more and observe changes. Knowing when progress has been made is just as important as finding what gives progress"
             }
             
-            Note that your primary task is to question the actions made, and you may even question learnings from previous chapters, in order to make actions in future chapters act in a more informed manner, since they will have this chapter in their context every forward pass. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
+            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
             
             Here is the actual story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
             %s

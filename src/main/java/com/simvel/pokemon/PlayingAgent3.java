@@ -54,6 +54,7 @@ public class PlayingAgent3
         {
             JsonFactory factory = JsonFactory.builder()
                 .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+                .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
                 .build();
             ObjectMapper objectMapper = new ObjectMapper(factory);
 
@@ -69,7 +70,7 @@ public class PlayingAgent3
 
                 List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
                 story.removeAll(rounds);
-                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.chapterSummary()));
+                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.toString()));
             }
 
             List<ImageContent> img = getImageContents(VisionType.GRID);
@@ -110,9 +111,19 @@ public class PlayingAgent3
             visionResponse.keys().forEach((tileId, description) ->
             {
 
-                Tile2 tile21 = canonicalTile.values().stream().filter(tile2 -> tile2.getId().equals(tileId)).findFirst().orElseThrow();
-                tile21.updateRecentDescriptions(description);
-                newKeys.put(tileId, tile21.getBestDescription());
+                Optional<Tile2> tile21 = canonicalTile.values().stream()
+                    .filter(tile2 -> tile2.getId().equals(tileId))
+                    .findFirst();
+                if (tile21.isEmpty())
+                {
+                    System.out.println("WARN " + tileId + " has no canonical tile");
+                    newKeys.put(tileId, "Unknown");
+                }
+                else
+                {
+                    tile21.get().updateRecentDescriptions(description);
+                    newKeys.put(tileId, tile21.get().getBestDescription());
+                }
             });
         }
         return new VisionResponse2(newKeys, visionResponse.description());
