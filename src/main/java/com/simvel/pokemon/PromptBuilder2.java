@@ -73,7 +73,7 @@ public class PromptBuilder2
                 "description": "In battle. Jolteon is facing enemy Kakuna. Jolteon has full hp, Kakuna has about 20%% hp. Displaying current options: Row 1: FIGHT, pkmn. Row 2: ITEM, RUN. ITEM is currently selected."
             }
             
-            So for this current round, you must work with the image data and this input:
+            So for this current round, you must work with the image data and this corresponding token grid:
             The token grid:
             %s
             """.formatted(observedGrid);
