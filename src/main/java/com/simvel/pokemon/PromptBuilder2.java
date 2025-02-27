@@ -17,6 +17,8 @@ public class PromptBuilder2
             If the player appears to be walking freely in the overworld (no dialogue, menu, or battle is present), your job is to consider the game screen, along with the tokenized grid, and provide a map describing what each token represents in natural language. This means that we can store game screens in a few characters of text, allowing other agents to make intelligent actions and reflections without relying on thousands of high fidelity images. You shall also provide a free text description of the holistic view
             If, however, the player is not walking freely in the overworld (dialogue, menu, or battle is present), your job is to consider the game screen, and only provide a free text description of the screen. What situation is displayed, what options are available, what option is selected, what text is present, any anything else relevant. Ignore the token grid and the keys in the response in this case.
             
+            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
+            
             The following are some examples where we give some available resources followed by an example response for that case:
             
             Example 1:
@@ -84,6 +86,8 @@ public class PromptBuilder2
         return """
             You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
             Rather than acting based on series of game screens, the history is condensed into a story of rounds, or summaries of rounds if they are old
+            
+            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
             
             The following are some examples where we give some available resources followed by an example response for that case:
             
@@ -167,6 +171,8 @@ public class PromptBuilder2
         return """
             You are an agent in a system that plays Pokémon Blue. Your are a sleep agent, meaning that you take in the raw log of rounds and compact them and derive learnings from them
             Each round details what was seen, as well as what actions were taken and why
+            
+            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
             
             The following are some examples where we give some available resources followed by an example response for that case:
   

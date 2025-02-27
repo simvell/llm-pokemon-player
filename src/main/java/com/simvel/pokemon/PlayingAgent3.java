@@ -50,13 +50,14 @@ public class PlayingAgent3
 
     public static void main(String[] args) throws JsonProcessingException
     {
+        JsonFactory factory = JsonFactory.builder()
+            .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+            .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
+            .build();
+        ObjectMapper objectMapper = new ObjectMapper(factory);
+
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
-            JsonFactory factory = JsonFactory.builder()
-                .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
-                .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
-                .build();
-            ObjectMapper objectMapper = new ObjectMapper(factory);
 
             if (round % 10 == 0 && round > 0)
             {
@@ -96,7 +97,7 @@ public class PlayingAgent3
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.toString()));
+            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
             logStoryToFile(story.toString());
         }
     }
