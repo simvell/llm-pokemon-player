@@ -353,6 +353,7 @@ public class PromptBuilder
             case SINGLE -> "The image data at the end of this prompt which shows current game view";
             case MAGNIFIED -> "The data of two images at the end of this prompt which shows current game view, and a magnified view of only the player and its immediate surroundings (relevant when in overworld). The magnified view shows the four squares that can be moved to along with the four diagonally adjacent squares";
             case GRID -> "The image data at the end of this prompt which shows current game view divided up into 10x9 grids";
+            case CONVOLUTIONS -> "";
         };
     }
 }

@@ -2,5 +2,5 @@ package com.simvel.pokemon.domain;
 
 public enum VisionType
     {
-        SINGLE, MAGNIFIED, GRID
+        SINGLE, MAGNIFIED, GRID, CONVOLUTIONS
     }

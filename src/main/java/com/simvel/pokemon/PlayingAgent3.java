@@ -244,6 +244,18 @@ public class PlayingAgent3
                     }
                 }
             }
+            case CONVOLUTIONS ->
+            {
+                rectangles.add(fullRectangle);
+                for (int i = 0; i < unit * 8; i += unit)
+                {
+                    for (int j = yOffset; j < yOffset + unit * 7; j += unit)
+                    {
+                        rectangles.add(new Rectangle(i, j, 3 * unit - 1, 3 * unit - 1));
+                    }
+                }
+            }
+
         }
 
         for (Rectangle rectangle : rectangles)
