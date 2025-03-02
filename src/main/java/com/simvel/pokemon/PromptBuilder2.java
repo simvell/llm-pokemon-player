@@ -14,7 +14,7 @@ public class PromptBuilder2
             Some preprocessing has already been done. This preprocessing has divided up the image and tokenized elements in a 10x9 grid and grouped similar tokens.
             This has been done to not overwhelm the system into trying to find every extractable detail in a single forward pass.
             
-            If the player appears to be walking freely in the overworld (no dialogue, menu, or battle is present), your job is to consider the game screen, along with the tokenized grid, and provide a map describing what each token represents in natural language. This means that we can store game screens in a few characters of text, allowing other agents to make intelligent actions and reflections without relying on thousands of high fidelity images. You shall also provide a free text description of the holistic view
+            If the player appears to be walking freely in the overworld (no dialogue, menu, or battle is present), your job is to consider the game screen, along with the tokenized grid, and provide a map describing what each token represents in natural language. This means that we can store game screens in a few characters of text, allowing other agents to make intelligent actions and reflections without relying on thousands of high fidelity images
             If, however, the player is not walking freely in the overworld (dialogue, menu, or battle is present), your job is to consider the game screen, and only provide a free text description of the screen. What situation is displayed, what options are available, what option is selected, what text is present, any anything else relevant. Ignore the token grid and the keys in the response in this case.
             
             Note that the token grid is organized such that the top row represents the top row of the screen, etc.
@@ -38,7 +38,6 @@ public class PromptBuilder2
             
             Generated json response (Note that the player is always on row 5 column 5. Also note that different tokens can represent the same thing):
             {
-                "description": "The middle of a town, probably Pallet Town. Three houses, only one is fully visible. There are some sign posts and an NPC but not much else. The player might be facing to the right",
                 "keys": {
                     "3C4D": "Player",
                     "C3D4": "House",
@@ -224,6 +223,6 @@ public class PromptBuilder2
             
             Here is the actual story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
             %s
-            """.formatted(story, startRound, endRound);
+            """.formatted(startRound, endRound, story);
     }
 }
