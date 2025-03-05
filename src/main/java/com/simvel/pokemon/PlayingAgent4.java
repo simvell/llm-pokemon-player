@@ -57,6 +57,7 @@ public class PlayingAgent4
         JsonFactory factory = JsonFactory.builder()
             .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
             .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
+            .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
             .build();
         ObjectMapper objectMapper = new ObjectMapper(factory);
 
@@ -175,7 +176,7 @@ public class PlayingAgent4
 
         for (int row = 0; row < numRows; row++) {
             for (int col = 0; col < numCols; col++) {
-                int index = col * numRows + row;
+                int index = row * numCols + col;
                 if (index < tiles.size()) {
                     grid.append(tiles.get(index).getId()).append(" ");
                 }
@@ -198,7 +199,6 @@ public class PlayingAgent4
             System.out.println(chat.aiMessage().text());
             String jsonRes = extractJson(chat.aiMessage().text());
             logToFile(txt.text(), jsonRes);
-            System.out.println(jsonRes);
             return jsonRes;
         });
 
