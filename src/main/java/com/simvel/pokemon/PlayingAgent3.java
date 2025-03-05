@@ -86,7 +86,7 @@ public class PlayingAgent3
 
             delay(3_000);
 
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + updatedVisionResponse));
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, "", observedGridClean + "\n" + updatedVisionResponse));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 

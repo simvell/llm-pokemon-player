@@ -12,7 +12,11 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.util.Base64;
 import javax.imageio.ImageIO;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.simvel.pokemon.domain.GameState;
 import org.json.JSONObject;
+
+import static com.simvel.pokemon.PlayingAgent4.objectMapper;
 
 public class PyBoyClient {
     private final HttpClient httpClient;
@@ -98,5 +102,23 @@ public class PyBoyClient {
             throw new IOException("Button command failed. Status: " + response.statusCode() 
                                   + ", Body: " + response.body());
         }
+    }
+
+    public GameState gameState() throws IOException, InterruptedException
+    {
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + "/game_state"))
+            .GET()
+            .build();
+
+        HttpResponse<String> response = httpClient.send(request, BodyHandlers.ofString());
+
+        // Make sure we got a 200 OK
+        if (response.statusCode() != 200) {
+            throw new IOException("Failed to fetch screenshot. Status: " + response.statusCode()
+                + ", Body: " + response.body());
+        }
+
+        return objectMapper.readValue(response.body(), GameState.class);
     }
 }

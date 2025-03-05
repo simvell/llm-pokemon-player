@@ -80,7 +80,7 @@ public class PromptBuilder2
             """.formatted(observedGrid);
     }
 
-    public static String actPrompt(List<StoryElement> story, String tokenGridAndKeysAndDescription)
+    public static String actPrompt(List<StoryElement> story, String gameState, String tokenGridAndKeysAndDescription)
     {
         return """
             You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
@@ -160,9 +160,10 @@ public class PromptBuilder2
             So for this current round, you must work with this input:
             %s
             current round
+            Game state: %s
             Token grid:
             %s
-            """.formatted(story.isEmpty() ? "Fresh game, no story yet" : story, tokenGridAndKeysAndDescription);
+            """.formatted(story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
     }
 
     public static String sleepPrompt(List<StoryElement> story, int startRound, int endRound)

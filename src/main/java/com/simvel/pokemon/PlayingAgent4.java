@@ -46,23 +46,23 @@ public class PlayingAgent4
         .modelName(MODEL_ID)
         .maxOutputTokens(8192)
         .build();
+    private static final JsonFactory factory = JsonFactory.builder()
+        .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+        .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
+        .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+        .build();
+    public static final ObjectMapper objectMapper = new ObjectMapper(factory);
 
     /*private static ChatLanguageModel chatModel2 = AnthropicChatModel.builder()
         .modelName("claude-3-7-sonnet-20250219")
         .apiKey(System.getenv("CLAUDE_API_KEY"))
         .build();*/
 
-    public static void main(String[] args) throws JsonProcessingException
+    public static void main(String[] args) throws IOException, InterruptedException
     {
-        JsonFactory factory = JsonFactory.builder()
-            .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
-            .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
-            .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
-            .build();
-        ObjectMapper objectMapper = new ObjectMapper(factory);
-
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
+            GameState gameState = client.gameState();
 
             if (round % 10 == 0 && round > 0)
             {
@@ -87,11 +87,10 @@ public class PlayingAgent4
             VisionResponse2 visionResponse = objectMapper.readValue(jsonResVision.get(), VisionResponse2.class);
 
             VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse);
-            System.out.println(updatedVisionResponse);
 
             delay(3_000);
 
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, observedGridClean + "\n" + updatedVisionResponse));
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState.toString(), observedGridClean + "\n" + updatedVisionResponse));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 
