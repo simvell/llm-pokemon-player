@@ -73,21 +73,6 @@ public class PlayingAgent3
                 story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.toString()));
             }
 
-            if (story.stream().filter(storyElement -> storyElement instanceof Chapter).count() > 10)
-            {
-                int startChapter = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
-                int endChapter = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).max(Comparator.comparing(Integer::intValue)).orElseThrow();
-                int lastEpisodeIndex = story.stream().filter(storyElement -> storyElement instanceof Episode).map(storyElement -> ((Episode) storyElement).episodeIndex()).max(Comparator.comparing(Integer::intValue)).orElse(0);
-
-                Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.deepSleepPrompt(story, startChapter, endChapter));
-                if (extracted(jsonResSleep)) continue;
-                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
-
-                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
-                story.removeAll(rounds);
-                story.addLast(new Chapter(lastEpisodeIndex + 1, startChapter, endChapter, sleepResponse.toString()));
-            }
-
             List<ImageContent> img = getImageContents(VisionType.GRID);
             String observedGridClean = rawTokenGrid(img.subList(1, img.size()));
 

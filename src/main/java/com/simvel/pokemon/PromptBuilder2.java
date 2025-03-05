@@ -84,9 +84,12 @@ public class PromptBuilder2
     {
         return """
             You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
-            Rather than acting based on series of game screens, the history is condensed into a story of rounds, or summaries of rounds if they are old
+            Rather than acting based on series of game screens, the history is condensed into a story of rounds, or summaries of rounds if they are old.
             
             Note that the token grid is organized such that the top row represents the top row of the screen, etc.
+            
+            Your goal is to reach and defeat Brock. Here is the step by step guide, which we will always provide you in every prompt:
+            %s
             
             The following are some examples where we give some available resources followed by an example response for that case:
             
@@ -162,7 +165,7 @@ public class PromptBuilder2
             current round
             Game state: %s
             %s
-            """.formatted(story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
+            """.formatted(stageOne, story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
     }
 
     public static String sleepPrompt(List<StoryElement> story, int startRound, int endRound)
@@ -249,4 +252,107 @@ public class PromptBuilder2
             %s
             """.formatted(startChapter, endChapter, story);
     }
+
+
+    static String stageOne = "Here's a highly detailed step-by-step guide describing how to navigate from the player's bedroom at the start of Pokémon Blue, to Brock's gym in Pewter City, assuming minimal visual recognition capabilities for your AI:\n" +
+        "\n" +
+        "---\n" +
+        "\n" +
+        "### Starting Location: Player’s Bedroom (Second Floor of House in Pallet Town)\n" +
+        "\n" +
+        "1. **Leaving the Bedroom:**\n" +
+        "   - Identify the staircase graphic located at the top-right corner of the room.\n" +
+        "   - Move toward and onto the staircase graphic, which transitions you to the first floor.\n" +
+        "\n" +
+        "2. **Exiting the House (First Floor):**\n" +
+        "   - On the first floor, move directly downward (south) until encountering the door graphic at the bottom of the screen.  \n" +
+        "   - The door graphic appears as an empty rectangular space on the southern wall.  \n" +
+        "   - Move through the door graphic to exit the house and enter Pallet Town.\n" +
+        "\n" +
+        "### Pallet Town (Exterior):\n" +
+        "\n" +
+        "3. **Initiating Oak’s Event (Leaving Pallet Town):**\n" +
+        "   - From the house’s front door, head northward, aiming towards a visible gap between fences at the top of the town.\n" +
+        "   - Crossing into this gap initiates an automatic cutscene where Professor Oak appears and takes the player automatically to his laboratory.\n" +
+        "\n" +
+        "4. **Inside Oak’s Laboratory (Getting Starter Pokémon):**\n" +
+        "   - After the cutscene, you appear automatically inside Oak’s lab.\n" +
+        "   - Walk upwards (north) to reach the upper end of the lab, identifying Professor Oak's sprite located centrally in the room.\n" +
+        "   - Interact with Professor Oak’s sprite to trigger a scripted event where you choose your starter Pokémon.\n" +
+        "   - After obtaining the starter Pokémon and battling your rival, exit the lab by heading southward through the clearly visible door graphic at the southern wall.\n" +
+        "\n" +
+        "### Traveling to Viridian City:\n" +
+        "\n" +
+        "5. **Leaving Pallet Town (Second Attempt):**\n" +
+        "   - After exiting Oak’s lab, again move northward, aiming at the same gap in the fence at the northern end of Pallet Town.\n" +
+        "   - Proceed through this gap into the grassy route (Route 1).\n" +
+        "\n" +
+        "6. **Navigating Route 1:**\n" +
+        "   - Move generally northward through patches of tall grass graphics (which trigger random battles) until reaching an area with clear pathways between grass patches.\n" +
+        "   - Continue following the open pathways northward, avoiding larger grass patches if possible, until encountering a signpost graphic on the way.\n" +
+        "   - Keep traveling northward beyond this signpost, which confirms correct direction, until you see building graphics at the northern edge indicating arrival at Viridian City.\n" +
+        "\n" +
+        "### Viridian City (First Visit):\n" +
+        "\n" +
+        "7. **Passing Through Viridian City:**\n" +
+        "   - Upon entering Viridian City from the south, head directly northward.\n" +
+        "   - Identify and avoid buildings (squared structures), and continue northward until encountering a path leading clearly upwards through the city center.\n" +
+        "   - Continue northward until reaching an old man sprite lying horizontally on the road, initially blocking passage to the north exit.  \n" +
+        "   - Complete a mandatory action (returning briefly to Pallet Town after receiving Oak’s Parcel from the Mart) to clear this obstacle:\n" +
+        "     - **Sub-step**:  \n" +
+        "       - Identify and enter the \"Mart\" building graphic (located eastward, a distinct building with a sign graphic next to its door).\n" +
+        "       - Interact with the shopkeeper sprite behind the counter inside the Mart.\n" +
+        "       - Return southward back through Route 1 to Pallet Town, entering Oak's Lab again to deliver the parcel (triggered automatically when interacting with Oak).\n" +
+        "       - After delivering the parcel, leave the lab, proceed northward once again through Route 1, back into Viridian City.\n" +
+        "\n" +
+        "8. **Second Arrival at Viridian City (After Parcel Delivery):**\n" +
+        "   - Move northward again to the previously blocked road.  \n" +
+        "   - The old man sprite is now standing upright, and interaction triggers a catching tutorial event (can be quickly dismissed).\n" +
+        "\n" +
+        "9. **Exiting Viridian City (Northward to Route 2):**\n" +
+        "   - From the tutorial location, continue directly northward along the main pathway through Viridian City, exiting the city limits at the clearly visible northern gap in the tree line graphics.\n" +
+        "\n" +
+        "### Route 2 (Towards Viridian Forest):\n" +
+        "\n" +
+        "10. **Traveling on Route 2:**\n" +
+        "    - Continue heading directly northward, following clear open paths between grass patches.\n" +
+        "    - Eventually encounter a building graphic with a clearly visible entrance at the northern end of Route 2.\n" +
+        "    - Move into this entrance graphic to transition into Viridian Forest entrance building.\n" +
+        "\n" +
+        "11. **Navigating Viridian Forest Entrance Building:**\n" +
+        "    - Move northward through the building's interior until encountering another clearly visible exit doorway graphic on the opposite end.\n" +
+        "    - Exit through this graphic into Viridian Forest.\n" +
+        "\n" +
+        "### Viridian Forest:\n" +
+        "\n" +
+        "12. **Navigating Viridian Forest (Maze-like Area):**\n" +
+        "    - Move generally northward, identifying pathways between tree graphics that form walls.\n" +
+        "    - Follow clear paths, often heading eastward first, then northward, then westward, always guided by the open pathways rather than grass or dense tree tiles.\n" +
+        "    - Identify and pass trainer sprites, avoiding or battling them as necessary.\n" +
+        "    - Eventually, reach the northern building exit graphic clearly visible at the forest's far northern end.\n" +
+        "\n" +
+        "13. **Exiting Viridian Forest:**\n" +
+        "    - Move northward through the clearly visible building graphic, transitioning into the exit building for Viridian Forest.\n" +
+        "\n" +
+        "14. **Passing Through Exit Building (Viridian Forest to Pewter City):**\n" +
+        "    - Move northward through this small interior area, exiting via the clearly visible doorway at the northern end into Route 2 (north section).\n" +
+        "\n" +
+        "### Route 2 (North Section, Approaching Pewter City):\n" +
+        "\n" +
+        "15. **Route 2 (Short Northern Part):**\n" +
+        "    - Move directly northward through a short grassy pathway, continuing until encountering a visible city boundary and buildings at the northern edge, indicating Pewter City.\n" +
+        "\n" +
+        "### Pewter City:\n" +
+        "\n" +
+        "16. **Entering Pewter City:**\n" +
+        "    - Upon entering Pewter City from the south, move directly northward.\n" +
+        "    - The city has buildings positioned clearly around paths; continue straight upward until reaching a large, clearly distinct gym building graphic.\n" +
+        "    - The gym building is located toward the northwest section of Pewter City, recognizable by a unique front entrance graphic (distinctive rectangular shape with sign graphic near the entrance).\n" +
+        "\n" +
+        "17. **Entering Brock’s Gym:**\n" +
+        "    - Approach the gym’s distinct door graphic and move onto it, transitioning the player inside Brock’s Gym.\n" +
+        "\n" +
+        "---\n" +
+        "\n" +
+        "You have now successfully guided the AI from the starting room all the way to Brock’s gym entrance, without assuming detailed tile recognition or exact positioning.";
 }
