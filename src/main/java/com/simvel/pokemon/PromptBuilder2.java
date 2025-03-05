@@ -173,7 +173,7 @@ public class PromptBuilder2
             
             Note that the token grid is organized such that the top row represents the top row of the screen, etc.
             
-            The following are some examples where we give some available resources followed by an example response for that case:
+            The following is an example where we give some available resources followed by an example response for that case:
   
             Example 1:
             
@@ -221,8 +221,32 @@ public class PromptBuilder2
             
             Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
             
-            Here is the actual story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
+            Here is the full story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
             %s
             """.formatted(startRound, endRound, story);
+    }
+
+    public static String deepSleepPrompt(List<StoryElement> story, int startChapter, int endChapter)
+    {
+        return """
+            You are an agent in a system that plays Pokémon Blue. Your are a deep sleep agent, meaning that you take in the raw log of chapters and rounds and compact the chapters them and derive learnings from them
+            Each round details what was seen, as well as what actions were taken and why
+            
+            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
+            
+            The following are some examples where we give some available resources followed by an example response for that case:
+  
+            Generated json response
+            {
+                "summary": String,
+                "criticism": String,
+                "theory": String
+            }
+            
+            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable.
+            
+            Here is the full story so far. Please summarise all the chapters (from %s to %s). These will then be removed and replaced by an episode, given by your response:
+            %s
+            """.formatted(startChapter, endChapter, story);
     }
 }
