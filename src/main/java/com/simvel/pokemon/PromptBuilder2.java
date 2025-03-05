@@ -161,7 +161,6 @@ public class PromptBuilder2
             %s
             current round
             Game state: %s
-            Token grid:
             %s
             """.formatted(story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
     }

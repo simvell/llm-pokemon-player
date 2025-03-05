@@ -1,7 +1,6 @@
 package com.simvel.pokemon;
 
 import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -97,7 +96,7 @@ public class PlayingAgent3
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
+            story.add(new Round(round, new GameState(""), "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
             logStoryToFile(story.toString());
         }
     }

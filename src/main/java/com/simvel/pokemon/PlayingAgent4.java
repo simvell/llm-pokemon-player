@@ -90,7 +90,8 @@ public class PlayingAgent4
 
             delay(3_000);
 
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState.toString(), observedGridClean + "\n" + updatedVisionResponse));
+            String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState.toString(), tokenGridAndKeysAndDescription));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 
@@ -101,7 +102,7 @@ public class PlayingAgent4
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
+            story.add(new Round(round, gameState, tokenGridAndKeysAndDescription, performedActions, executorResponse.motivation()));
             logStoryToFile(story.toString());
         }
     }
