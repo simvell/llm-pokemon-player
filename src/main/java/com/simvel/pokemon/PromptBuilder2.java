@@ -2,8 +2,9 @@ package com.simvel.pokemon;
 
 import com.simvel.pokemon.domain.*;
 
-import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class PromptBuilder2
 {
@@ -121,7 +122,7 @@ public class PromptBuilder2
             """.formatted(stageOne, story.isEmpty() ? "Fresh game, no story yet" : story, gameState);
     }
 
-    public static String actPrompt(List<StoryElement> story, String gameState, String tokenGridAndKeysAndDescription)
+    public static String actPrompt(List<StoryElement> story, GameState gameState, String tokenGridAndKeysAndDescription)
     {
         return """
             You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
@@ -199,15 +200,16 @@ public class PromptBuilder2
             
             The purpose of "motivation" is partly to give you some tokens to think out loud, but a requirement is that your actions must be REASONABLE. State what solid historical knowledge you base the choice of actions on. Exploratory actions are fine, but you must show that you have not tried this. Badly motivated actions may be denied by a jury
             Please remember that your vision is not perfect. If something seems strange, do not assume that the game is complicated or glitchy, but rather that your vision and object recognition is imperfect. But note that the tokens themselves are deterministic, even if what they are mapped to can vary
-            The actions must be a list of these values: up, down, left, right, A, B, start, select. Keep the list below 5 or so actions
-            If in the overworld, think of a tile you want to reach. If that tile is to the left, move to the left, etc. Also, in the overworld, your view is only a subsection of the map, it is a scrolling view. Your movements cause the entire view to be shifted
+            The actions must be a list of these values: %s, A, B, start, select. Keep the list below 5 or so actions
+            If in the overworld, think of a tile you want to reach. If that tile is to the left, move to the left. If that tile is up, move up. Don't be afraid to overshoot. Also, in the overworld, your view is only a subsection of the map, it is a scrolling view. Your movements cause the entire view to be shifted
+            You can only interact with things (pressing A) when facing in a direction that is not walkable. Thus, it is futile to attempt to press A in the overworld if the direction you are facing is walkable.
             
             So for this current round, you must work with this input:
             %s
             current round
             Game state: %s
             %s
-            """.formatted(stageOne, story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
+            """.formatted(stageOne, Stream.of("up", "down", "left", "right").filter(s -> gameState.walkableTiles().get(s)).collect(Collectors.joining(", ")), story.isEmpty() ? "Fresh game, no story yet" : story, gameState, tokenGridAndKeysAndDescription);
     }
 
     public static String sleepPrompt(List<StoryElement> story, int startRound, int endRound)

@@ -85,7 +85,7 @@ public class PlayingAgent3
 
             delay(5_000);
 
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, "", observedGridClean + "\n" + updatedVisionResponse));
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, null, observedGridClean + "\n" + updatedVisionResponse));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 
@@ -96,7 +96,7 @@ public class PlayingAgent3
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, new GameState(""), "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
+            story.add(new Round(round, null, "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse, performedActions, executorResponse.motivation()));
             logStoryToFile(story.toString());
         }
     }

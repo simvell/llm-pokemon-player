@@ -107,7 +107,7 @@ public class PlayingAgent4
             delay(3_000);
 
             String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
-            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState.toString(), tokenGridAndKeysAndDescription));
+            Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState, tokenGridAndKeysAndDescription));
             if (extracted(jsonRes)) continue;
             ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
 
