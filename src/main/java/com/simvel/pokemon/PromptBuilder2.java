@@ -80,6 +80,47 @@ public class PromptBuilder2
             """.formatted(observedGrid);
     }
 
+    public static String actPrompt(List<StoryElement> story, String gameState)
+    {
+        return """
+            You are an agent in a system that plays Pokémon Blue. Your job is to decide what action to chose.
+            Rather than acting based on series of game screens, the history is condensed into a story of rounds, or summaries of rounds if they are old.
+            
+            Your goal is to reach and defeat Brock. Here is the step by step guide, which we will always provide you in every prompt:
+            %s
+            
+            The following are some examples where we give some available resources followed by an example response for that case:
+            
+            Example 1:
+            
+            [some previous rounds]
+            --------
+            round 230
+            Game state: location: Pallet Town
+            actions: left, down, down
+            motivation: I want to find a door to the large building below since the two other houses are explored and did not seem to advance the story
+            --------
+            current round
+            Game state: location: Pallet Town
+            
+            Generated json response
+            {
+                "motivation": "I want to keep moving into the large build, I now see a door and should proceed towards it",
+                "actions": ["down", "down"]
+            }
+            
+            The actions must be a list of these values: up, down, left, right, A, B, start, select. Keep the list below 5 or so actions
+            The purpose of "motivation" is partly to give you some tokens to think out loud, but a requirement is that your actions must be REASONABLE. State what solid historical knowledge you base the choice of actions on. Exploratory actions are fine, but you must show that you have not tried this. Badly motivated actions may be denied by a jury
+            Please remember that your vision is not perfect. If something seems strange, do not assume that the game is complicated or glitchy, but rather that your vision and object recognition is imperfect
+            If in the overworld, think of a tile you want to reach. If that tile is to the left, move to the left, etc. Also, in the overworld, your view is only a subsection of the map, it is a scrolling view. Your movements cause the entire view to be shifted
+            
+            So for this current round, you must work with this input:
+            %s
+            current round
+            Game state: %s
+            """.formatted(stageOne, story.isEmpty() ? "Fresh game, no story yet" : story, gameState);
+    }
+
     public static String actPrompt(List<StoryElement> story, String gameState, String tokenGridAndKeysAndDescription)
     {
         return """

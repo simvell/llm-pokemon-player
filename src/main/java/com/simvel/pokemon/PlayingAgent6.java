@@ -1,0 +1,350 @@
+package com.simvel.pokemon;
+
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simvel.pokemon.domain.*;
+import dev.langchain4j.data.message.*;
+import dev.langchain4j.model.chat.ChatLanguageModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
+import org.jetbrains.annotations.NotNull;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.stream.Stream;
+
+public class PlayingAgent6
+{
+    // gcloud init
+    // gcloud auth application-default login
+    // uvicorn embed5:app --workers 12 --host 0.0.0.0 --port 8000
+    private static final String LOCATION = "us-central1";
+    private static final String PROJECT_ID = "shining-sol-450516-g4";
+    //private static final String LOCATION2 = "europe-west1";
+    //private static final String MODEL_ID = "claude-3-7-sonnet@20250219";
+    private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
+    private static final LinkedList<StoryElement> story = new LinkedList<>();
+    private static final Map<Integer, Integer> tileCache = new HashMap<>();
+    private static final Map<Integer, Tile2> canonicalTile = new HashMap<>();
+    private static PyBoyClient client = new PyBoyClient("http://127.0.0.1:5000");
+    private static ChatLanguageModel chatModel = VertexAiGeminiChatModel.builder()
+        .project(PROJECT_ID)
+        .location(LOCATION)
+        .modelName(MODEL_ID)
+        .maxOutputTokens(8192)
+        .build();
+    private static final JsonFactory factory = JsonFactory.builder()
+        .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+        .enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
+        .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+        .build();
+    public static final ObjectMapper objectMapper = new ObjectMapper(factory);
+
+    /*private static ChatLanguageModel chatModel2 = AnthropicChatModel.builder()
+        .modelName("claude-3-7-sonnet-20250219")
+        .apiKey(System.getenv("CLAUDE_API_KEY"))
+        .build();*/
+
+    public static void main(String[] args) throws IOException, InterruptedException
+    {
+        for (int round = 0; round < Integer.MAX_VALUE; round++)
+        {
+            GameState gameState = client.gameState();
+            delay(3_000);
+
+            if (story.stream().filter(storyElement -> storyElement instanceof Round).count() >= 10)
+            {
+                int startRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int endRound = story.stream().filter(storyElement -> storyElement instanceof Round).map(storyElement -> ((Round) storyElement).i()).max(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int lastChapterIndex = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).max(Comparator.comparing(Integer::intValue)).orElse(0);
+
+                Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.sleepPrompt(story, startRound, endRound));
+                if (extracted(jsonResSleep)) continue;
+                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
+
+                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
+                story.removeAll(rounds);
+                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.toString()));
+            }
+
+            if (story.stream().filter(storyElement -> storyElement instanceof Chapter).count() >= 10)
+            {
+                int startChapter = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).min(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int endChapter = story.stream().filter(storyElement -> storyElement instanceof Chapter).map(storyElement -> ((Chapter) storyElement).chapterIndex()).max(Comparator.comparing(Integer::intValue)).orElseThrow();
+                int lastEpisodeIndex = story.stream().filter(storyElement -> storyElement instanceof Episode).map(storyElement -> ((Episode) storyElement).episodeIndex()).max(Comparator.comparing(Integer::intValue)).orElse(0);
+
+                Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.deepSleepPrompt(story, startChapter, endChapter));
+                if (extracted(jsonResSleep)) continue;
+                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
+
+                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
+                story.removeAll(rounds);
+                story.addLast(new Chapter(lastEpisodeIndex + 1, startChapter, endChapter, sleepResponse.toString()));
+            }
+
+            List<String> img = getImageContents();
+
+            delay(3_000);
+
+            Optional<String> jsonRes = askModel(chatModel, img.subList(0, 1), PromptBuilder2.actPrompt(story, gameState.toString()));
+            if (extracted(jsonRes)) continue;
+            ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
+
+            List<String> performedActions = new ArrayList<>();
+            for (String action : executorResponse.actions())
+            {
+                performAction(action);
+                performedActions.add(action);
+            }
+
+            story.add(new Round(round, gameState, "", performedActions, executorResponse.motivation()));
+            logStoryToFile(story.toString());
+        }
+    }
+
+    @NotNull
+    private static VisionResponse2 getVisionResponse2(VisionResponse2 visionResponse)
+    {
+        HashMap<String, String> newKeys = new HashMap<>();
+        if (visionResponse.keys() != null)
+        {
+
+            visionResponse.keys().forEach((tileId, description) ->
+            {
+
+                Optional<Tile2> tile21 = canonicalTile.values().stream()
+                    .filter(tile2 -> tile2.getId().equals(tileId))
+                    .findFirst();
+                if (tile21.isEmpty())
+                {
+                    System.out.println("WARN " + tileId + " has no canonical tile");
+                    newKeys.put(tileId, "Unknown");
+                }
+                else
+                {
+                    tile21.get().updateRecentDescriptions(description);
+                    newKeys.put(tileId, tile21.get().getBestDescription());
+                }
+            });
+        }
+        return new VisionResponse2(newKeys, visionResponse.description());
+    }
+
+    @NotNull
+    private static String rawTokenGrid(List<String> img)
+    {
+        List<String> observedImages = img.stream().toList();
+        List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
+        String observedGridClean = formatTileGrid(observedGrid);
+        System.out.println(observedGridClean);
+        return observedGridClean;
+    }
+
+    private static boolean extracted(Optional<String> jsonRes)
+    {
+        if (jsonRes.isEmpty())
+        {
+            System.out.println("Failed to talk to model");
+            delay(5_000);
+            return true;
+        }
+        return false;
+    }
+
+    private static void delay(int ms)
+    {
+        try
+        {
+            Thread.sleep(ms);
+        } catch (InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public static String formatTileGrid(List<Tile2> tiles) {
+        if (tiles.isEmpty()) return "";
+
+        int numRows = 9; // Assuming a fixed number of rows
+        int numCols = (int) Math.ceil(tiles.size() / (double) numRows);
+        StringBuilder grid = new StringBuilder();
+
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numCols; col++) {
+                int index = row * numCols + col;
+                if (index < tiles.size()) {
+                    grid.append(tiles.get(index).getId()).append(" ");
+                }
+            }
+            grid.append("\n");
+        }
+
+        return grid.toString().trim();
+    }
+
+    @NotNull
+    private static Optional<String> askModel(ChatLanguageModel model, List<String> img, String prompt)
+    {
+        TextContent txt = TextContent.from(prompt);
+        List<Content> contents = Stream.concat(Stream.of(txt), img.stream().map(s -> ImageContent.from(s, "image/png", ImageContent.DetailLevel.HIGH))).toList();
+        ChatMessage userMessage = UserMessage.from(contents);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<String> future = executor.submit(() -> {
+            ChatResponse chat = model.chat(userMessage);
+            System.out.println(chat.aiMessage().text());
+            String jsonRes = extractJson(chat.aiMessage().text());
+            logToFile(txt.text(), jsonRes);
+            return jsonRes;
+        });
+
+        try {
+            String result = future.get(10, TimeUnit.SECONDS); // Set timeout here
+            return Optional.ofNullable(result);
+        } catch (TimeoutException e) {
+            System.err.println("Timeout! Model took too long.");
+            future.cancel(true);
+            return Optional.empty();
+        } catch (Exception e) {
+            System.err.println(e);
+            return Optional.empty();
+        } finally {
+            executor.shutdown();
+        }
+    }
+
+    public static List<String> splitImageIntoTiles(String base64String) throws IOException
+    {
+        // Decode the base64 string to bytes
+        byte[] decodedBytes = Base64.getDecoder().decode(base64String);
+
+        // Create a BufferedImage from the decoded bytes
+        BufferedImage originalImage;
+        try (ByteArrayInputStream bais = new ByteArrayInputStream(decodedBytes))
+        {
+            originalImage = ImageIO.read(bais);
+        }
+
+        int fullWidth = originalImage.getWidth();
+        int fullHeight = originalImage.getHeight();
+
+        // Calculate each tile's width and height
+        // (image must be 10 tiles across, 9 tiles down, each tile is a square)
+        int tileWidth = fullWidth / 10;   // for 10 columns
+        int tileHeight = fullHeight / 9;  // for 9 rows
+
+        List<String> tiles = new ArrayList<>(90);
+
+        // Extract sub-images (10 across, 9 down)
+        for (int row = 0; row < 9; row++)
+        {
+            for (int col = 0; col < 10; col++)
+            {
+                BufferedImage subImage = originalImage.getSubimage(
+                    col * tileWidth,
+                    row * tileHeight,
+                    tileWidth,
+                    tileHeight
+                );
+
+                // Convert the sub-image back to base64
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                ImageIO.write(subImage, "png", baos);
+                String tileBase64 = Base64.getEncoder().encodeToString(baos.toByteArray());
+
+                tiles.add(tileBase64);
+            }
+        }
+
+        return tiles;
+    }
+
+
+    @NotNull
+    private static List<String> getImageContents()
+    {
+        ArrayList<String> images = new ArrayList<>();
+        try
+        {
+            String screenshot = client.getScreenshot();
+            List<String> strings = splitImageIntoTiles(screenshot);
+            images.add(screenshot);
+            images.addAll(strings);
+        } catch (IOException | InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        }
+
+        return images;
+    }
+
+    private static void performAction(String action) {
+        try {
+                client.pressButton(action);
+                delay(2_000);
+                System.out.println("Performed action: " + action);
+        } catch (IOException | InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void logStoryToFile(String story) {
+        try (PrintWriter out = new PrintWriter(new FileWriter("story.txt", false))) {
+            out.println(story);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void logToFile(String prompt, String response) {
+        try (PrintWriter out = new PrintWriter(new FileWriter("log.txt", false))) {
+            out.println("Prompt:");
+            out.println(prompt);
+            out.println("\nResponse:");
+            out.println(response);
+            out.println("\n----------------------------------------\n");
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static String extractJson(String input)
+    {
+        //input = sanitizeJson(input);
+        //input = sanitizeJsonString(input);
+        // Remove code fences if present (e.g., ```json ... ```)
+        input = input.trim();
+        if (input.startsWith("```")) {
+            // Remove the first line and the last line
+            int firstLineBreak = input.indexOf("\n");
+            int lastFence = input.lastIndexOf("```");
+            if (firstLineBreak != -1 && lastFence != -1 && lastFence > firstLineBreak) {
+                input = input.substring(firstLineBreak, lastFence).trim();
+            }
+        }
+        // Find first '{' and last '}' and extract that substring
+        int start = input.indexOf("{");
+        int end = input.lastIndexOf("}");
+        if (start >= 0 && end >= 0 && end > start) {
+
+            return input.substring(start, end + 1);
+        }
+        throw new IllegalArgumentException("No valid JSON object found in input: \n %s".formatted(input));
+    }
+
+    public static String sanitizeJsonString(String json) {
+        return json
+            .replace("\\'", "'")
+            .replaceAll("\\\\(?!n)", "");
+    }
+    public static String sanitizeJson(String json)
+    {
+        return json.replaceAll("(?<!\\\\)\"", "\\\\\"") // Escape unescaped quotes
+            .replace("\\\\\"", "\""); // Prevent double escaping
+    }
+
+}

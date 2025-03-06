@@ -255,8 +255,6 @@ public class PlayingAgent5
     private static void performAction(String action) {
         try {
                 client.pressButton(action);
-                delay(150);
-                client.releaseButton(action);
                 delay(2_000);
                 System.out.println("Performed action: " + action);
         } catch (IOException | InterruptedException e)
