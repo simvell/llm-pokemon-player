@@ -6,18 +6,19 @@ import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simvel.pokemon.domain.*;
 import dev.langchain4j.data.message.*;
+import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
 import org.jetbrains.annotations.NotNull;
 
 import javax.imageio.ImageIO;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class PlayingAgent4
@@ -47,10 +48,10 @@ public class PlayingAgent4
         .build();
     public static final ObjectMapper objectMapper = new ObjectMapper(factory);
 
-    /*private static ChatLanguageModel chatModel2 = AnthropicChatModel.builder()
+    private static ChatLanguageModel chatModel2 = AnthropicChatModel.builder()
         .modelName("claude-3-7-sonnet-20250219")
         .apiKey(System.getenv("CLAUDE_API_KEY"))
-        .build();*/
+        .build();
 
     public static void main(String[] args) throws IOException, InterruptedException
     {
@@ -90,9 +91,9 @@ public class PlayingAgent4
                 story.addLast(new Episode(lastEpisodeIndex + 1, startChapter, endChapter, sleepResponse.get().toString()));
             }
             List<String> img = getImageContents();
-            String observedGridClean = rawTokenGrid(img.subList(1, img.size()), gameState.playerPosition());
+            List<String> observedGridClean = rawTokenGrid(img.subList(1, img.size()), gameState.playerPosition());
 
-            Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
+            Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean.getFirst()));
             if (extracted(jsonResVision)) continue;
             Optional<VisionResponse2> visionResponse = (Optional<VisionResponse2>) parseToClass(jsonResVision, VisionResponse2.class);
 
@@ -100,7 +101,7 @@ public class PlayingAgent4
 
             delay(3_000);
 
-            String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
+            String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean.getLast() + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
             Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState, tokenGridAndKeysAndDescription));
             if (extracted(jsonRes)) continue;
             Optional<ExecutorResponse2> executorResponse = (Optional<ExecutorResponse2>) parseToClass(jsonRes, ExecutorResponse2.class);
@@ -157,13 +158,14 @@ public class PlayingAgent4
     }
 
     @NotNull
-    private static String rawTokenGrid(List<String> img, PlayerPosition playerPosition)
+    private static List<String> rawTokenGrid(List<String> img, PlayerPosition playerPosition)
     {
         List<String> observedImages = img.stream().toList();
         List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
-        String observedGridClean = formatTileGrid(observedGrid, playerPosition);
-        System.out.println(observedGridClean);
-        return observedGridClean;
+        String observedGridClean = formatTileGrid(observedGrid, playerPosition,false, 0);
+        String observedGridCleanCoordinates = formatTileGrid(observedGrid, playerPosition, true, 0);
+        System.out.println(observedGridCleanCoordinates);
+        return List.of(observedGridClean, observedGridCleanCoordinates);
     }
 
     private static boolean extracted(Optional<String> jsonRes)
@@ -188,19 +190,24 @@ public class PlayingAgent4
         }
     }
 
-    public static String formatTileGrid(List<Tile2> tiles, PlayerPosition playerPosition) {
+    public static String formatTileGrid(List<Tile2> tiles, PlayerPosition playerPosition, boolean coordinates, int zoom) {
         if (tiles.isEmpty()) return "";
 
         int numRows = 9; // Assuming a fixed number of rows
         int numCols = (int) Math.ceil(tiles.size() / (double) numRows);
         StringBuilder grid = new StringBuilder();
 
-        int zoom = 2;
         for (int row = zoom; row < numRows - zoom; row++) {
             for (int col = zoom; col < numCols - zoom; col++) {
                 int index = row * numCols + col;
-                if (index < tiles.size()) {
-                    grid.append("(").append((col - 4) + playerPosition.x()).append(",").append(playerPosition.y() - 4 + row).append(") ").append(tiles.get(index).getId()).append(" ");
+                if (index < tiles.size())
+                {
+                    StringBuilder coord = new StringBuilder().append("(").append((col - 4) + playerPosition.x()).append(",").append(playerPosition.y() - 4 + row).append(") ");
+                    if (coordinates)
+                    {
+                        grid.append(coord);
+                    }
+                    grid.append(tiles.get(index).getId()).append(" ");
                 }
             }
             grid.append("\n");
@@ -294,14 +301,49 @@ public class PlayingAgent4
         {
             String screenshot = client.getScreenshot();
             List<String> strings = splitImageIntoTiles(screenshot);
-            images.add(screenshot);
+            String gridified = addRedGridToBase64Image(screenshot);
+            images.add(gridified);
             images.addAll(strings);
         } catch (IOException | InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        } catch (Exception e)
         {
             throw new RuntimeException(e);
         }
 
         return images;
+    }
+
+    public static String addRedGridToBase64Image(String base64Png) throws Exception {
+        byte[] imageBytes = Base64.getDecoder().decode(base64Png);
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(imageBytes));
+
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.RED);
+        graphics.setStroke(new BasicStroke(2)); // thickness of grid lines
+
+        // Draw vertical lines (9 lines for 10 columns)
+        for (int i = 1; i < 10; i++) {
+            int x = i * width / 10;
+            graphics.drawLine(x, 0, x, height);
+        }
+
+        // Draw horizontal lines (8 lines for 9 rows)
+        for (int i = 1; i < 9; i++) {
+            int y = i * height / 9;
+            graphics.drawLine(0, y, width, y);
+        }
+
+        graphics.dispose();
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", baos);
+
+        return Base64.getEncoder().encodeToString(baos.toByteArray());
     }
 
     private static void performAction(String action) {

@@ -25,19 +25,19 @@ public class PromptBuilder2
             Example 1:
             
             The token grid:
-            (6,8)0b31 (7,8)0b31 (8,8)a165 (9,8)118c (10,8)cbd5 (11,8)0aa9 (12,8)0aa9 (13,8)0aa9 (14,8)0aa9 (15,8)4a19\s
-            (6,9)c376 (7,9)80ea (8,9)118c (9,9)a165 (10,9)5020 (11,9)d27d (12,9)d27d (13,9)d27d (14,9)d27d (15,9)59ad\s
-            (6,10)d478 (7,10)d478 (8,10)a165 (9,10)118c (10,10)a7ba (11,10)a765 (12,10)1c06 (13,10)1c06 (14,10)1c06 (15,10)cc96\s
-            (6,11)78e9 (7,11)78e9 (8,11)118c (9,11)a165 (10,11)ccba (11,11)a765 (12,11)ea6a (13,11)a765 (14,11)a765 (15,11)bf1f\s
-            (6,12)a165 (7,12)118c (8,12)a165 (9,12)118c (10,12)202d (11,12)0b31 (12,12)8777 (13,12)0b31 (14,12)0b31 (15,12)0b31\s
-            (6,13)118c (7,13)a165 (8,13)118c (9,13)a165 (10,13)c376 (11,13)c376 (12,13)c376 (13,13)80ea (14,13)c376 (15,13)c376\s
-            (6,14)f710 (7,14)c405 (8,14)0b31 (9,14)0b31 (10,14)d478 (11,14)d478 (12,14)d478 (13,14)d478 (14,14)7df7 (15,14)7df7\s
-            (6,15)4367 (7,15)eb72 (8,15)0b31 (9,15)0b31 (10,15)78e9 (11,15)78e9 (12,15)78e9 (13,15)78e9 (14,15)7df7 (15,15)7df7\s
-            (6,16)4367 (7,16)eb72 (8,16)0b31 (9,16)0b31 (10,16)0b31 (11,16)0b31 (12,16)0b31 (13,16)0b31 (14,16)0b31 (15,16)0b31
+            0b31 0b31 a165 118c cbd5 0aa9 0aa9 0aa9 0aa9 4a19s
+            c376 80ea 118c a165 5020 d27d d27d d27d d27d 59ads
+            d478 d478 a165 118c a7ba a765 1c06 1c06 1c06 cc96s
+            78e9 78e9 118c a165 ccba a765 ea6a a765 a765 bf1fs
+            a165 118c a165 118c 202d 0b31 8777 0b31 0b31 0b31s
+            118c a165 118c a165 c376 c376 c376 80ea c376 c376s
+            f710 c405 0b31 0b31 d478 d478 d478 d478 7df7 7df7s
+            4367 eb72 0b31 0b31 78e9 78e9 78e9 78e9 7df7 7df7s
+            4367 eb72 0b31 0b31 0b31 0b31 0b31 0b31 0b31 0b31
             
             [some image of overworld]
             
-            Generated json response (Note that the player is always on row 5 column 5. Also note that different tokens can represent the same thing):
+            Generated json response (Note that the player is always centered. Also note that different tokens can represent the same thing):
             {
                 "keys": {
                     "202d": "Player",
