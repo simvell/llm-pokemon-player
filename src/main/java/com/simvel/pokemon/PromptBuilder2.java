@@ -25,29 +25,30 @@ public class PromptBuilder2
             Example 1:
             
             The token grid:
-            A1B2 A1B2 56B8 56B8 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            C3D4 C3D4 56B8 56B8 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 5E6F A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            A1B2 56B8 56B8 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
+            (6,8)0b31 (7,8)0b31 (8,8)a165 (9,8)118c (10,8)cbd5 (11,8)0aa9 (12,8)0aa9 (13,8)0aa9 (14,8)0aa9 (15,8)4a19\s
+            (6,9)c376 (7,9)80ea (8,9)118c (9,9)a165 (10,9)5020 (11,9)d27d (12,9)d27d (13,9)d27d (14,9)d27d (15,9)59ad\s
+            (6,10)d478 (7,10)d478 (8,10)a165 (9,10)118c (10,10)a7ba (11,10)a765 (12,10)1c06 (13,10)1c06 (14,10)1c06 (15,10)cc96\s
+            (6,11)78e9 (7,11)78e9 (8,11)118c (9,11)a165 (10,11)ccba (11,11)a765 (12,11)ea6a (13,11)a765 (14,11)a765 (15,11)bf1f\s
+            (6,12)a165 (7,12)118c (8,12)a165 (9,12)118c (10,12)202d (11,12)0b31 (12,12)8777 (13,12)0b31 (14,12)0b31 (15,12)0b31\s
+            (6,13)118c (7,13)a165 (8,13)118c (9,13)a165 (10,13)c376 (11,13)c376 (12,13)c376 (13,13)80ea (14,13)c376 (15,13)c376\s
+            (6,14)f710 (7,14)c405 (8,14)0b31 (9,14)0b31 (10,14)d478 (11,14)d478 (12,14)d478 (13,14)d478 (14,14)7df7 (15,14)7df7\s
+            (6,15)4367 (7,15)eb72 (8,15)0b31 (9,15)0b31 (10,15)78e9 (11,15)78e9 (12,15)78e9 (13,15)78e9 (14,15)7df7 (15,15)7df7\s
+            (6,16)4367 (7,16)eb72 (8,16)0b31 (9,16)0b31 (10,16)0b31 (11,16)0b31 (12,16)0b31 (13,16)0b31 (14,16)0b31 (15,16)0b31
             
             [some image of overworld]
             
             Generated json response (Note that the player is always on row 5 column 5. Also note that different tokens can represent the same thing):
             {
                 "keys": {
-                    "3C4D": "Player",
-                    "C3D4": "House",
-                    "1A2B": "Door",
-                    "A1B2": "Grass",
-                    "56B8": "Grass",
-                    "E5F6": "Sign",
-                    "5E6F": "NPC",
-                    "7A8B": "Fence"
+                    "202d": "Player",
+                    "0b31": "Building",
+                    "a165": "Grass",
+                    "118c": "Grass",
+                    "c376": "Roof",
+                    "d478": "Roof",
+                    "78e9": "Roof",
+                    "8777": "NPC",
+                    "4a19": "Sign"
                 }
             }
             
@@ -140,55 +141,32 @@ public class PromptBuilder2
             [some previous rounds]
             --------
             round 230
-            view:
-            Token grid:
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 5E6F A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            
-            keys: {
-                3C4D: Player
-                C3D4: House
-                1A2B: Door
-                A1B2: Grass
-                56B8: Grass
-                E5F6: Sign
-                5E6F: NPC
-                7A8B: Fence
-            }
-            description: The middle of a town, probably Pallet Town. Three houses, only one is fully visible. There are some sign posts and an NPC but not much else. The player might be facing to the right
             actions: left, down, down
-            motivation: I want to find a door to the large building below since the two other houses are explored and did not seem to advance the story
+            motivation: I want to move along the wall because I haven't explored that corner of the room
             --------
             current round
             view:
             Token grid:
-            C3D4 C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4
-            1A2B C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 A1B2 5E6F A1B2 3C4D C3D4 C3D4 C3D4 C3D4
-            7A8B 7A8B E5F6 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            35C1 56B8 56B8 A1B2 A1B2 C3D4 1A2B C3D4 C3D4
+            (-5,2)0476 (-4,2)0476 (-3,2)2904 (-2,2)2904 (-1,2)2904 (0,2)4252 (1,2)2904 (2,2)2904 (3,2)2904 (4,2)2904
+            (-5,3)0476 (-4,3)0476 (-3,3)2904 (-2,3)2904 (-1,3)2904 (0,3)c6af (1,3)2904 (2,3)2904 (3,3)2904 (4,3)2904
+            (-5,4)0476 (-4,4)0476 (-3,4)d6a2 (-2,4)2904 (-1,4)2904 (0,4)1af8 (1,4)2904 (2,4)2904 (3,4)1a71 (4,4)2904
+            (-5,5)0476 (-4,5)0476 (-3,5)b308 (-2,5)2904 (-1,5)2904 (0,5)2904 (1,5)2904 (2,5)2904 (3,5)2367 (4,5)2904
+            (-5,6)0476 (-4,6)0476 (-3,6)0476 (-2,6)0476 (-1,6)0476 (0,6)0476 (1,6)0476 (2,6)0476 (3,6)0476 (4,6)0476
+            (-5,7)0476 (-4,7)0476 (-3,7)0476 (-2,7)0476 (-1,7)0476 (0,7)0476 (1,7)0476 (2,7)0476 (3,7)0476 (4,7)0476
+            (-5,8)0476 (-4,8)0476 (-3,8)0476 (-2,8)0476 (-1,8)0476 (0,8)0476 (1,8)0476 (2,8)0476 (3,8)0476 (4,8)0476
+            (-5,9)0476 (-4,9)0476 (-3,9)0476 (-2,9)0476 (-1,9)0476 (0,9)0476 (1,9)0476 (2,9)0476 (3,9)0476 (4,9)0476
+            (-5,10)0476 (-4,10)0476 (-3,10)0476 (-2,10)0476 (-1,10)0476 (0,10)0476 (1,10)0476 (2,10)0476 (3,10)0476 (4,10)0476
             
             keys: {
-                3C4D: Player
-                C3D4: Building
-                1A2B: Door
-                A1B2: Grass
-                56B8: Ground
-                E5F6: Sign
-                5E6F: NPC
-                7A8B: Fence
-                35C1: Water
+                "1af8": "Player",
+                "2904": "Floor",
+                "0476": "Wall",
+                "4252": "TV",
+                "c6af": "PC",
+                "d6a2": "Bed",
+                "1a71": "Plant",
+                "b308": "Bed sheet",
+                "2367": "Pot"
             }
             description: Overworld view of a part of a town. Big building to the right, might be a gym. Some water appears to be peeking in at the bottom left
             
@@ -201,8 +179,9 @@ public class PromptBuilder2
             The purpose of "motivation" is partly to give you some tokens to think out loud, but a requirement is that your actions must be REASONABLE. State what solid historical knowledge you base the choice of actions on. Exploratory actions are fine, but you must show that you have not tried this. Badly motivated actions may be denied by a jury
             Please remember that your vision is not perfect. If something seems strange, do not assume that the game is complicated or glitchy, but rather that your vision and object recognition is imperfect. But note that the tokens themselves are deterministic, even if what they are mapped to can vary
             The actions must be a list of these values: %s, A, B, start, select. Keep the list below 5 or so actions
-            If in the overworld, think of a tile you want to reach. If that tile is to the left, move to the left. If that tile is up, move up. Don't be afraid to overshoot. Also, in the overworld, your view is only a subsection of the map, it is a scrolling view. Your movements cause the entire view to be shifted
+            If in the overworld, think of a tile you want to reach. If that tile is to the left, move to the left, this reduces the x coordinate. If that tile is down, move down, this increases the y coordinate. So do note that y is flipped, so down or bottom means high y. Top and up means low y. Also, in the overworld, your view is only a subsection of the map, it is a scrolling view. Your movements cause the entire view to be shifted
             You can only interact with things (pressing A) when facing in a direction that is not walkable. Thus, it is futile to attempt to press A in the overworld if the direction you are facing is walkable.
+            The facing direction is only relevant for when you want to interact with something. Walkable directions tells you what directions are available to walk to, regardless of facing direction.
             
             So for this current round, you must work with this input:
             %s
@@ -218,46 +197,9 @@ public class PromptBuilder2
             You are an agent in a system that plays Pokémon Blue. Your are a sleep agent, meaning that you take in the raw log of rounds and compact them and derive learnings from them
             Each round details what was seen, as well as what actions were taken and why
             
-            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
-            
             The following is an example where we give some available resources followed by an example response for that case:
   
             Example 1:
-            
-            Chapter 1 (covering rounds 0 to 9)
-            
-            "summary": " I appear to have been in a room. Most likely the starting room, but could also be a Pokécenter. I have tried to talk to the NPC, but some observations mention that this is a plant. No dialogue was seen. Pressing start seemed to open the menu, which could be closed by pressing start again. The exit appears to be to the left but multiple tries failed so there might be something wrong with the perception.",
-            "criticism": "The agent did not explore anything at all. Almost all move were left. The agent pressed A in order to interact and when given no dialogue, it assumed that it needs to keep mashing A, which is silly. It make excuses for retrying by blaming the token descriptions not being perfect",
-            "theory": "I think moving towards a specified token is better than just moving and hoping something good happens. Maybe we should try with proximity before trying to interact or face the token properly"
-            --------
-            [rounds 10 to 19]
-            --------
-            round 19
-            view:
-            Token grid:
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4
-            C3D4 C3D4 A1B2 A1B2 A1B2 E5F6 C3D4 1A2B C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 3C4D A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2 A1B2
-            A1B2 5E6F A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4 C3D4
-            7A8B E5F6 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            A1B2 A1B2 A1B2 A1B2 A1B2 C3D4 C3D4 C3D4 C3D4 C3D4
-            
-            keys: {
-                3C4D: Player
-                C3D4: House
-                1A2B: Door
-                A1B2: Grass
-                56B8: Grass
-                E5F6: Sign
-                5E6F: NPC
-                7A8B: Fence
-            }
-            description: The middle of a town, probably Pallet Town. Two houses, only one is fully visible
-            actions: left, down, down
-            motivation: I want to find a door to the large building below since the two other houses are explored and did not seem to advance the story
             
             Generated json response
             {
@@ -266,7 +208,7 @@ public class PromptBuilder2
                 "theory": "The agent should probably analyse past rounds more and observe changes. Knowing when progress has been made is just as important as finding what gives progress"
             }
             
-            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
+            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. If one segment claims one thing, but multiple others contradict this, clarify what the new belief is. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
             
             Here is the full story so far. Please summarise the rounds (from %s to %s). These will then be removed and replaced by a chapter, given by your response:
             %s
@@ -279,8 +221,6 @@ public class PromptBuilder2
             You are an agent in a system that plays Pokémon Blue. Your are a deep sleep agent, meaning that you take in the raw log of chapters and rounds and compact the chapters them and derive learnings from them
             Each round details what was seen, as well as what actions were taken and why
             
-            Note that the token grid is organized such that the top row represents the top row of the screen, etc.
-            
             The following are some examples where we give some available resources followed by an example response for that case:
   
             Generated json response
@@ -290,7 +230,7 @@ public class PromptBuilder2
                 "theory": String
             }
             
-            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable.
+            Your objective is not just to summarise but to be a critic. Do NOT be dogmatic and cling to your beliefs. If one segment claims one thing, but multiple others contradict this, clarify what the new belief is. Proving a hypothesis is valuable, but remember to discard them if they do not deliver, and trying things you do NOT think works, and verifying those beliefs, is equally valuable
             
             Here is the full story so far. Please summarise all the chapters (from %s to %s). These will then be removed and replaced by an episode, given by your response:
             %s
@@ -306,7 +246,7 @@ public class PromptBuilder2
         "\n" +
         "1. **Leaving the Bedroom:**\n" +
         "   - Identify the staircase graphic located at the top-right corner of the room.\n" +
-        "   - Move toward and onto the staircase graphic, which transitions you to the first floor.\n" +
+        "   - Move onto the staircase graphic, which transitions you to the first floor.\n" +
         "\n" +
         "2. **Exiting the House (First Floor):**\n" +
         "   - On the first floor, move directly downward (south) until encountering the door graphic at the bottom of the screen.  \n" +
@@ -316,7 +256,7 @@ public class PromptBuilder2
         "### Pallet Town (Exterior):\n" +
         "\n" +
         "3. **Initiating Oak’s Event (Leaving Pallet Town):**\n" +
-        "   - From the house’s front door, head northward, aiming towards a visible gap between fences at the top of the town.\n" +
+        "   - From the house’s front door, head towards a visible gap between fences at the top of the town.\n" +
         "   - Crossing into this gap initiates an automatic cutscene where Professor Oak appears and takes the player automatically to his laboratory.\n" +
         "\n" +
         "4. **Inside Oak’s Laboratory (Getting Starter Pokémon):**\n" +

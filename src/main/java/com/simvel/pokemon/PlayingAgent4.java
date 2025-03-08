@@ -4,26 +4,20 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.simvel.pokemon.LPIPSClient;
-import com.simvel.pokemon.PromptBuilder2;
-import com.simvel.pokemon.PyBoyClient;
-import com.simvel.pokemon.ScreenCapture;
 import com.simvel.pokemon.domain.*;
 import dev.langchain4j.data.message.*;
-import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.vertexai.VertexAiGeminiChatModel;
 import org.jetbrains.annotations.NotNull;
 
 import javax.imageio.ImageIO;
-import java.awt.*;
-import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class PlayingAgent4
@@ -63,6 +57,7 @@ public class PlayingAgent4
         for (int round = 0; round < Integer.MAX_VALUE; round++)
         {
             GameState gameState = client.gameState();
+            System.out.println("round " + round + " " + gameState);
             delay(3_000);
 
             if (story.stream().filter(storyElement -> storyElement instanceof Round).count() >= 10)
@@ -73,11 +68,11 @@ public class PlayingAgent4
 
                 Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.sleepPrompt(story, startRound, endRound));
                 if (extracted(jsonResSleep)) continue;
-                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
+                Optional<SleepResponse> sleepResponse = (Optional<SleepResponse>) parseToClass(jsonResSleep, SleepResponse.class);
 
                 List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
                 story.removeAll(rounds);
-                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.toString()));
+                story.addLast(new Chapter(lastChapterIndex + 1, startRound, endRound, sleepResponse.get().toString()));
             }
 
             if (story.stream().filter(storyElement -> storyElement instanceof Chapter).count() >= 10)
@@ -88,38 +83,48 @@ public class PlayingAgent4
 
                 Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.deepSleepPrompt(story, startChapter, endChapter));
                 if (extracted(jsonResSleep)) continue;
-                SleepResponse sleepResponse = objectMapper.readValue(jsonResSleep.get(), SleepResponse.class);
+                Optional<SleepResponse> sleepResponse = (Optional<SleepResponse>) parseToClass(jsonResSleep, SleepResponse.class);
 
-                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
+                List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Chapter).toList();
                 story.removeAll(rounds);
-                story.addLast(new Chapter(lastEpisodeIndex + 1, startChapter, endChapter, sleepResponse.toString()));
+                story.addLast(new Episode(lastEpisodeIndex + 1, startChapter, endChapter, sleepResponse.get().toString()));
             }
-
             List<String> img = getImageContents();
-            String observedGridClean = rawTokenGrid(img.subList(1, img.size()));
+            String observedGridClean = rawTokenGrid(img.subList(1, img.size()), gameState.playerPosition());
 
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean));
             if (extracted(jsonResVision)) continue;
-            VisionResponse2 visionResponse = objectMapper.readValue(jsonResVision.get(), VisionResponse2.class);
+            Optional<VisionResponse2> visionResponse = (Optional<VisionResponse2>) parseToClass(jsonResVision, VisionResponse2.class);
 
-            VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse);
+            VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse.get());
 
             delay(3_000);
 
             String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
             Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState, tokenGridAndKeysAndDescription));
             if (extracted(jsonRes)) continue;
-            ExecutorResponse2 executorResponse = objectMapper.readValue(jsonRes.get(), ExecutorResponse2.class);
+            Optional<ExecutorResponse2> executorResponse = (Optional<ExecutorResponse2>) parseToClass(jsonRes, ExecutorResponse2.class);
 
             List<String> performedActions = new ArrayList<>();
-            for (String action : executorResponse.actions())
+            for (String action : executorResponse.get().actions())
             {
                 performAction(action);
                 performedActions.add(action);
             }
 
-            story.add(new Round(round, gameState, tokenGridAndKeysAndDescription, performedActions, executorResponse.motivation()));
+            story.add(new Round(round, gameState, updatedVisionResponse.description() != null ? updatedVisionResponse.description() : "none", performedActions, executorResponse.get().motivation()));
             logStoryToFile(story.toString());
+        }
+    }
+
+    private static Optional<?> parseToClass(Optional<String> jsonResVision, Class<?> hello)
+    {
+        try
+        {
+            return Optional.ofNullable(objectMapper.readValue(jsonResVision.get(), hello));
+        } catch (JsonProcessingException e)
+        {
+            return Optional.empty();
         }
     }
 
@@ -152,11 +157,11 @@ public class PlayingAgent4
     }
 
     @NotNull
-    private static String rawTokenGrid(List<String> img)
+    private static String rawTokenGrid(List<String> img, PlayerPosition playerPosition)
     {
         List<String> observedImages = img.stream().toList();
         List<Tile2> observedGrid = LPIPSClient.sendRequests(observedImages, canonicalTile, tileCache);
-        String observedGridClean = formatTileGrid(observedGrid);
+        String observedGridClean = formatTileGrid(observedGrid, playerPosition);
         System.out.println(observedGridClean);
         return observedGridClean;
     }
@@ -183,18 +188,19 @@ public class PlayingAgent4
         }
     }
 
-    public static String formatTileGrid(List<Tile2> tiles) {
+    public static String formatTileGrid(List<Tile2> tiles, PlayerPosition playerPosition) {
         if (tiles.isEmpty()) return "";
 
         int numRows = 9; // Assuming a fixed number of rows
         int numCols = (int) Math.ceil(tiles.size() / (double) numRows);
         StringBuilder grid = new StringBuilder();
 
-        for (int row = 0; row < numRows; row++) {
-            for (int col = 0; col < numCols; col++) {
+        int zoom = 2;
+        for (int row = zoom; row < numRows - zoom; row++) {
+            for (int col = zoom; col < numCols - zoom; col++) {
                 int index = row * numCols + col;
                 if (index < tiles.size()) {
-                    grid.append(tiles.get(index).getId()).append(" ");
+                    grid.append("(").append((col - 4) + playerPosition.x()).append(",").append(playerPosition.y() - 4 + row).append(") ").append(tiles.get(index).getId()).append(" ");
                 }
             }
             grid.append("\n");
@@ -300,9 +306,9 @@ public class PlayingAgent4
 
     private static void performAction(String action) {
         try {
-                client.pressButton(action);
-                delay(2_000);
-                System.out.println("Performed action: " + action);
+            client.pressButton(action);
+            System.out.println("Performed action: " + action);
+            delay(2_000);
         } catch (IOException | InterruptedException e)
         {
             throw new RuntimeException(e);
