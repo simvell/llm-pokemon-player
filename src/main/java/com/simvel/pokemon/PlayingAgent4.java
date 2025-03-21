@@ -126,11 +126,19 @@ public class PlayingAgent4
                 continue;
             }
 
+            Set<String> validActions = Set.of("a", "b", "up", "down", "left", "right", "start", "select");
             List<String> performedActions = new ArrayList<>();
             for (String action : executorResponse.get().actions())
             {
-                performAction(action);
-                performedActions.add(action);
+                if (validActions.stream().anyMatch(validAction -> validAction.equalsIgnoreCase(action)))
+                {
+                    performAction(action);
+                    performedActions.add(action);
+                }
+                else
+                {
+                    System.out.println("Invalid action");
+                }
             }
 
             story.add(new Round(round, gameState, updatedVisionResponse.description() != null ? updatedVisionResponse.description() : "none", performedActions, executorResponse.get().motivation()));
