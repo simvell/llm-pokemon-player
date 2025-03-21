@@ -70,6 +70,11 @@ public class PlayingAgent4
                 Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.sleepPrompt(story, startRound, endRound));
                 if (extracted(jsonResSleep)) continue;
                 Optional<SleepResponse> sleepResponse = (Optional<SleepResponse>) parseToClass(jsonResSleep, SleepResponse.class);
+                if (sleepResponse.isEmpty())
+                {
+                    round--;
+                    continue;
+                }
 
                 List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Round).toList();
                 story.removeAll(rounds);
@@ -85,6 +90,11 @@ public class PlayingAgent4
                 Optional<String> jsonResSleep = askModel(chatModel, List.of(), PromptBuilder2.deepSleepPrompt(story, startChapter, endChapter));
                 if (extracted(jsonResSleep)) continue;
                 Optional<SleepResponse> sleepResponse = (Optional<SleepResponse>) parseToClass(jsonResSleep, SleepResponse.class);
+                if (sleepResponse.isEmpty())
+                {
+                    round--;
+                    continue;
+                }
 
                 List<StoryElement> rounds = story.stream().filter(storyElement -> storyElement instanceof Chapter).toList();
                 story.removeAll(rounds);
@@ -96,15 +106,25 @@ public class PlayingAgent4
             Optional<String> jsonResVision = askModel(chatModel, img.subList(0, 1), PromptBuilder2.visionPrompt(observedGridClean.getFirst()));
             if (extracted(jsonResVision)) continue;
             Optional<VisionResponse2> visionResponse = (Optional<VisionResponse2>) parseToClass(jsonResVision, VisionResponse2.class);
+            if (visionResponse.isEmpty())
+            {
+                round--;
+                continue;
+            }
 
             VisionResponse2 updatedVisionResponse = getVisionResponse2(visionResponse.get());
 
-            delay(3_000);
+            delay(5_000);
 
             String tokenGridAndKeysAndDescription = updatedVisionResponse.description() == null ? "Token grid:\n" + observedGridClean.getLast() + "\n" + updatedVisionResponse : "Not in overworld. Description of view:" + updatedVisionResponse.description();
             Optional<String> jsonRes = askModel(chatModel, List.of(), PromptBuilder2.actPrompt(story, gameState, tokenGridAndKeysAndDescription));
             if (extracted(jsonRes)) continue;
             Optional<ExecutorResponse2> executorResponse = (Optional<ExecutorResponse2>) parseToClass(jsonRes, ExecutorResponse2.class);
+            if (executorResponse.isEmpty())
+            {
+                round--;
+                continue;
+            }
 
             List<String> performedActions = new ArrayList<>();
             for (String action : executorResponse.get().actions())
@@ -232,7 +252,7 @@ public class PlayingAgent4
         });
 
         try {
-            String result = future.get(10, TimeUnit.SECONDS); // Set timeout here
+            String result = future.get(15, TimeUnit.SECONDS); // Set timeout here
             return Optional.ofNullable(result);
         } catch (TimeoutException e) {
             System.err.println("Timeout! Model took too long.");
