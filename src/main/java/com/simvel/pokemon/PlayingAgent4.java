@@ -30,7 +30,8 @@ public class PlayingAgent4
     private static final String PROJECT_ID = "shining-sol-450516-g4";
     //private static final String LOCATION2 = "europe-west1";
     //private static final String MODEL_ID = "claude-3-7-sonnet@20250219";
-    private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
+    //private static final String MODEL_ID = "gemini-2.0-pro-exp-02-05";
+    private static final String MODEL_ID = "gemini-2.5-pro-preview-03-25";
     private static final LinkedList<StoryElement> story = new LinkedList<>();
     private static final Map<Integer, Integer> tileCache = new HashMap<>();
     private static final Map<Integer, Tile2> canonicalTile = new HashMap<>();
